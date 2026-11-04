@@ -268,6 +268,7 @@ fn cleanup_fetches_recorded_upstream_without_a_local_pull_and_keeps_squash_branc
         session: "not-used".into(),
         at: std::time::SystemTime::now(),
         cleaned: false,
+        landed: None,
         env: None,
         operation_id: None,
     };
@@ -469,6 +470,7 @@ fn footer_default_cache_refreshes_after_dispatch_updates_origin_head() {
                 session: "not-opened".into(),
                 at: std::time::SystemTime::now(),
                 cleaned: false,
+                landed: None,
                 env: None,
                 operation_id: None,
             },
@@ -745,6 +747,7 @@ fn cleanup_confirmed_during_a_background_check_waits_for_that_one_fetch() {
         session: "not-used".into(),
         at: std::time::SystemTime::now(),
         cleaned: false,
+        landed: None,
         env: None,
         operation_id: None,
     };
@@ -848,6 +851,7 @@ fn a_background_merge_check_sees_a_remote_merge_the_cached_refs_miss() {
         session: "not-used".into(),
         at: std::time::SystemTime::now(),
         cleaned: false,
+        landed: None,
         env: None,
         operation_id: None,
     };

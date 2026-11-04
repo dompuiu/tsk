@@ -77,7 +77,7 @@ Do not add `crates/*/tests/` directories (`tests/cli_discovery.rs` keeps root ta
 | `crates/tsk-domain/src/` | pure core: `domain/` (`after`, `approval` (what the owner signs), `artifact`, `block`, `due`, `env`, `events`, `handle`, `index`, `made`, `origin`, `project`, `task`, `thread`, `time_serde`, `undo`), `scope`, `context`, `device` (a paired device's role, and the secret type that never shows), `text` (escaping, width, base64), `wrap` (the one wrap engine), `age`, `activity`, `queue` |
 | `crates/tsk-store/src/` | `store` (`tsk.json` format, migrations, trash), `fsperm`, `process`, `repository` (a worktree's main checkout, and `origin`), `delivery`, `devices` (Home's `devices.json` and `pairing.json`, a device's `home.json`), `signing` (the owner's key), `runner` (what a machine that runs agents keeps, and the doors on Home), `backup/`, `agents` (`config.toml` profiles), `spool` (a device's `mirror.json`, `outbox.jsonl`, `aliases.json`, `refusal.json` and `retry.json`), `update` (release check), `net` (shared HTTPS/PowerShell helpers), `worker_hub` |
 | `crates/tsk-transport/src/` | the link to tsk on another machine: `frame` (JSON lines), `message` (hello, requests), `connection` (both ways at once, `heartbeat`), `child`, `ssh` (the one command line), `auth` (a device and its Home prove themselves), `upgrade/` (the link over HTTPS: `dial`, `listen`, `tls`, `head`) |
-| `crates/tsk-dispatch/src/` | `dispatch.rs` + `dispatch/` (host seam, `claim`, launch, `record`, launcher, naming, cleanup, `pr`, `review`, `rex`, `batch`, `released`, `reply`, `route`, `system/`, `exec/` for the machine an operation runs on, with the runner in `exec/server.rs` and the way to it in `exec/door.rs`), `git_base` |
+| `crates/tsk-dispatch/src/` | `dispatch.rs` + `dispatch/` (host seam, `claim`, launch, `record`, launcher, naming, cleanup, `pr`, `land`, `review`, `rex`, `batch`, `released`, `reply`, `route`, `system/`, `exec/` for the machine an operation runs on, with the runner in `exec/server.rs` and the way to it in `exec/door.rs`), `git_base` |
 | `crates/tsk-cli/src/` | `cli/` (headless verbs, `context` for who runs one and where, `serve/` and `join` for paired devices, with `serve/rpc/` for what each role may ask, change and see and `serve/runner.rs` for a runner that is connected, `runner` and `approve` for agents on other machines, `home/` for the verbs on a device that has joined, with and without a link (`offline`), `parser`, `router`, `presenter/`), `setup.rs` + `setup/` (`tsk setup herdr`, `tsk setup rex`, `rex.lua`), `setup_agent/` (skill install for `tsk-cli` and `tsk-coordinator`) |
 | `crates/tsk-tui-ui/src/` | `ui/` (`input/`, `mouse`, `render/`, `edit` re-exporting `tsk_domain::wrap`, `markdown`, `tier`, `board/` with `model/`, `apply/`, `draw/`, cards, commands, selector), `capture`, `linked_branches` (branches of joined machines), `save_recovery` |
 | `scripts/open-board.sh`, `scripts/open-capture.sh`, `scripts/*.ps1` | Herdr launchers for a source checkout's `herdr plugin link .`; `tsk setup herdr` registers the native flags instead |
@@ -768,6 +768,11 @@ migration or design work they imply. What the behaviour *is* lives in the docs
   (registered with git, matching the herdr entry's path, never the project root). It runs
   off the event loop after the completion is saved; quit waits for it. A missing worktree
   converges to `cleaned`. CLI `status done` never prompts.
+- `[workflow] pull_requests = false` lands the branch locally instead: no `gh` call anywhere,
+  a clean base checkout (or a throwaway worktree when no worktree holds it), every refusal
+  before the base moves, conflicts aborted, and never a push. The land is recorded on the
+  dispatch (`Dispatch::landed`) so a squash or rebase still lets cleanup delete the branch;
+  that field is store v11. The project root is touched only by that land, never by cleanup.
 - Every `git worktree remove` is marked in `cleanups/`, may take minutes, and outlives tsk, on
   every platform. The mark names git's process id. While that process runs, within the
   removal's deadline, a look keeps the mark. Once it has ended, a look that finds every tracked

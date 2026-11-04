@@ -242,6 +242,7 @@ fn board(label: &str, titles: &[&str]) -> Board {
                         session: format!("w-{title}"),
                         at: SystemTime::now(),
                         cleaned: false,
+                        landed: None,
                         env: None,
                         operation_id: None,
                     },

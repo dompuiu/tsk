@@ -360,6 +360,7 @@ fn request_note(
             session: String::new(),
             at: SystemTime::now(),
             cleaned: false,
+            landed: None,
             env: Some(executor.env().clone()),
             operation_id: Some(query.operation_id),
         },

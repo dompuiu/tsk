@@ -160,6 +160,11 @@ pub enum BranchRetentionReason {
     /// GitHub merged the branch's PR into another branch than the recorded base; the
     /// cleanup result's `remote` names that branch.
     PrMergedIntoOtherBase,
+    /// The branch was landed locally, but its tip moved since: the commits that differ were
+    /// never landed.
+    LandedNewerCommits,
+    /// The base moved after the land: the branch is no longer provably landed, so it stays.
+    BaseMoved,
 }
 
 impl BranchRetentionReason {
@@ -176,7 +181,8 @@ impl BranchRetentionReason {
             Self::AncestryCheckTimedOut | Self::WorktreeListingTimedOut => "check timed out",
             Self::MergeCheckUnfinished => "merge unconfirmed",
             Self::RemoteUnreachable => "offline",
-            Self::PrMergedNewerCommits => "newer commits",
+            Self::PrMergedNewerCommits | Self::LandedNewerCommits => "newer commits",
+            Self::BaseMoved => "base moved",
             Self::PrMergedIntoOtherBase => "merged elsewhere",
         }
     }
@@ -210,6 +216,10 @@ impl BranchRetentionReason {
                 remote.unwrap_or("another branch"),
                 base.unwrap_or("the recorded base")
             ),
+            Self::LandedNewerCommits => {
+                "landed, but the branch has newer commits; delete by hand".into()
+            }
+            Self::BaseMoved => "the base moved after the land; branch retained".into(),
         }
     }
 }

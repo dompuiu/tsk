@@ -31,10 +31,12 @@ load the tsk-cli skill or run `tsk guide`.
    `tsk watch T12 --once --json --compact --needs-you --immediate`, again on `timeout`. If
    `review_on` or your brief hands back `--on coordinator`, swap `--needs-you` for that.
    Answer: `tsk status T12 started --reply "…"`. Without tsk, have it message you.
-6. **Review gate** on every pull request ([below](#review-gate)).
+6. **Review gate** on every change the builder hands back ([below](#review-gate)).
 7. **Live test** it the way its user would ([below](#live-test)).
 8. **Hand over:** `tsk edit T12 --on you` once both pass.
-9. **Merge** only with a grant; with tsk the user merges from the board. Never set done unasked.
+9. **Land** only with a grant; with tsk the user lands from the board (`m` on the cleanup card)
+   or `tsk status T12 done --merge`, which merges the task's pull request or, when `config.toml`
+   sets `[workflow] pull_requests = false`, its branch in the project clone. Never set done unasked.
 10. **Clean up** after every merge: `tsk clean T12` if it was dispatched, else close the session,
     `git worktree remove`, `git branch -D`.
 11. **Report** ([below](#talking-to-the-user)).
@@ -47,7 +49,7 @@ A question only the user can answer blocks that task; move on. New bugs become t
 - Numbered design decisions, and what is out of scope.
 - Required proof: a real end-to-end run, plus a seed script and before and after runs.
 - Standing rules: project rules, its branch only, checks before done, never merge, deploy, or
-  print secrets. "Open a pull request, do not merge, hand back."
+  print secrets. "Land the work the way this project does, do not merge it yourself, hand back."
 
 ## Review gate
 

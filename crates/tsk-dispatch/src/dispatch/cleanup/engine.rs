@@ -195,10 +195,15 @@ pub(in crate::dispatch) fn clean_here(
             }
             remove_marked_worktree(host, &preview)?;
         }
-        let deletion = if preview.record.base_ref.is_none() {
+        let deletion = if preview.record.base_ref.is_none() && preview.record.landed.is_none() {
             BranchDeletion::Kept(BranchRetentionReason::NoRecordedBase)
         } else if refs == CleanupRefs::Unconfirmed {
             BranchDeletion::Kept(BranchRetentionReason::MergeCheckUnfinished)
+        } else if let Some(landed) = preview.record.landed.as_ref() {
+            // The land is its own merge evidence: a squash or rebase leaves no ancestry, so
+            // the recorded land is the only confirmation there is.
+            super::super::land::landed_deletion(host, &preview.project, &preview.record, landed)
+                .map_err(CleanupError::Host)?
         } else if refs == CleanupRefs::Offline || preview.inspection.unreachable_remote.is_some() {
             BranchDeletion::Kept(BranchRetentionReason::RemoteUnreachable)
         } else if !preview.inspection.base_available {
@@ -207,6 +212,10 @@ pub(in crate::dispatch) fn clean_here(
             let base = preview.record.base_ref.as_deref().expect("recorded base");
             host.delete_merged_branch(&preview.project, &preview.record.branch, base)
                 .map_err(CleanupError::Host)?
+        } else if !host.workflow().pull_requests(Some(&preview.project)) {
+            // No pull requests here: nothing may consult `gh`, and no ancestry confirms a
+            // squash or rebase land that was never recorded.
+            BranchDeletion::Kept(BranchRetentionReason::NotMerged)
         } else {
             let (deletion, into) = pr::pr_merged_deletion(host, &preview.project, &preview.record)
                 .map_err(CleanupError::Host)?;

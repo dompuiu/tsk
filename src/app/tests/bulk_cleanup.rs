@@ -250,6 +250,7 @@ fn dispatched(label: &str) -> Dispatch {
         session: format!("w-{label}"),
         at: SystemTime::now(),
         cleaned: false,
+        landed: None,
         env: None,
         operation_id: None,
     }

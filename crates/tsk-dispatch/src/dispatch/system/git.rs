@@ -68,11 +68,11 @@ fn cleanup_query_timeout() -> Duration {
 
 /// Dedicated timeout for cleanup's worktree listings, full untracked-file status and
 /// ancestry checks, which can exceed the short board metadata deadline.
-pub(super) fn cleanup_query(project: &Path, args: &[&str]) -> Result<std::process::Output, String> {
+pub(in crate::dispatch) fn cleanup_query(project: &Path, args: &[&str]) -> Result<std::process::Output, String> {
     crate::git_base::git_process_output_timeout(project, args, cleanup_query_timeout())
 }
 
-pub(super) fn cleanup_inspection_error(operation: &str, error: String) -> String {
+pub(in crate::dispatch) fn cleanup_inspection_error(operation: &str, error: String) -> String {
     if error == "git timed out" {
         format!(
             "Git {operation} timed out after {}s; cleanup refused before removal",

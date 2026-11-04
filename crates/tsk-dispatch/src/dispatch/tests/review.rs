@@ -281,6 +281,7 @@ fn review_task(worktree: &Path, host: AgentHost, on: BlockOn) -> Task {
                 },
                 at: SystemTime::UNIX_EPOCH,
                 cleaned: false,
+                landed: None,
                 env: None,
                 operation_id: None,
             },

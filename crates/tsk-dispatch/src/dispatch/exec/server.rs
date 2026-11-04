@@ -615,6 +615,7 @@ impl<H: DispatchHost + Send + 'static> ExecServer<H> {
             assignee,
             profile,
             settings: profiles.project(project).cloned(),
+            pull_requests: profiles.pull_requests(Some(project)),
             project: project.clone(),
             again,
             on: LaunchOn::Here(kind.agent_host().ok_or(DispatchError::NoHost)?),
@@ -881,8 +882,10 @@ impl<H: DispatchHost + Send + 'static> ExecServer<H> {
                 let row = MergeRow {
                     task_id: run.task_id,
                     number: run.number,
+                    title: run.title.clone(),
                     project: allowed.project.clone(),
                     record: run.record.clone(),
+                    pull_requests: true,
                 };
                 let only = Some((*pr, head.as_str()));
                 merge_here(&mut self.host_of(run).0, &row, method_of(*way), only)

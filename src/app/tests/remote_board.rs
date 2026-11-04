@@ -976,6 +976,7 @@ fn a_dispatch() -> Dispatch {
         session: "w1".into(),
         at: SystemTime::UNIX_EPOCH,
         cleaned: false,
+        landed: None,
         env: None,
         operation_id: None,
     }
@@ -2453,6 +2454,7 @@ fn dispatch_on_home() -> Dispatch {
         session: "w1".into(),
         at: SystemTime::UNIX_EPOCH,
         cleaned: false,
+        landed: None,
         env: None,
         operation_id: None,
     }

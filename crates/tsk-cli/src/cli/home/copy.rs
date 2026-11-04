@@ -192,6 +192,7 @@ fn record(view: DispatchView) -> Dispatch {
         session: String::new(),
         at,
         cleaned,
+        landed: None,
         env: machine,
         operation_id,
     }

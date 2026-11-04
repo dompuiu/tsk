@@ -239,16 +239,20 @@ pub fn status_name(status: HumanStatus) -> &'static str {
     }
 }
 
-/// `--merge`'s first line: which PR merged and how, and a remote branch the merge left.
+/// `--merge`'s first line: what merged and how, and what became of the remote.
 pub fn merged(merged: &crate::cli::clean::Merged) -> String {
-    let outcome = &merged.outcome;
-    let mut line = format!(
-        "merged T{} pull request #{} ({})",
-        merged.number,
-        outcome.pr.number,
-        outcome.method.name()
-    );
-    if let Some(note) = outcome.remote_note(&merged.record) {
+    let method = merged.outcome.method();
+    let what = match &merged.outcome {
+        crate::dispatch::pr::Merged::PullRequest(outcome) => {
+            format!("pull request #{}", outcome.pr.number)
+        }
+        crate::dispatch::pr::Merged::Branch(outcome) => {
+            format!("branch {} into {}", merged.record.branch, outcome.base)
+        }
+    };
+    let note = merged.outcome.note(&merged.record);
+    let mut line = format!("merged T{} {what} ({})", merged.number, method.name());
+    if let Some(note) = note {
         line.push_str(&format!(" · {note}"));
     }
     format!("{}\n", terminal_text(&line))
@@ -388,6 +392,9 @@ pub fn prompt_preview(preview: PromptPreview) -> CliOutput {
     }
     if preview.desk {
         stdout.push_str("desk task: a start only sets the status, so worktree, branch, and base stay unfilled\n");
+    }
+    if let Some(warning) = &preview.warning {
+        stdout.push_str(&format!("warning: {}\n", crate::text::terminal_text(warning)));
     }
     stdout.push_str("prompt:\n");
     for line in prompt.split('\n') {

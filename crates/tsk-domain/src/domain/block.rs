@@ -1054,6 +1054,7 @@ mod state_tests {
                     session: "w1".into(),
                     at: SystemTime::now(),
                     cleaned: false,
+                    landed: None,
                     env: None,
                     operation_id: None,
                 },

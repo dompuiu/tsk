@@ -245,6 +245,7 @@ fn an_agent_at_work_says_where_it_is_not_where_the_task_goes_next() {
         session: "w1".into(),
         at: std::time::SystemTime::now(),
         cleaned: false,
+        landed: None,
         env: Some(env("gpu-2")),
         operation_id: None,
     };

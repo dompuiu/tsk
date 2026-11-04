@@ -20,7 +20,12 @@ fn begin_cleanup_merge_check(
     if record.base.is_none() && record.base_ref.is_none() {
         return None;
     }
-    host.begin_merge_check(&task_project(domain, id)?, record)
+    let project = task_project(domain, id)?;
+    // A project that lands branches locally never asks the network anything.
+    if !host.workflow().pull_requests(Some(&project)) {
+        return None;
+    }
+    host.begin_merge_check(&project, record)
 }
 
 /// A `ctrl+d` whose worktree check went out of date before its card could open.

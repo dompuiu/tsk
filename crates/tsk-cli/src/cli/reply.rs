@@ -313,6 +313,7 @@ mod tests {
                             session: "w0".into(),
                             at: std::time::SystemTime::now(),
                             cleaned: false,
+                            landed: None,
                             env: None,
                             operation_id: None,
                         },

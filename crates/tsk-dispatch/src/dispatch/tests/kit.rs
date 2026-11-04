@@ -806,6 +806,7 @@ pub(super) fn hand_dispatched(
                         session: format!("w-{name}-{index}"),
                         at: SystemTime::now(),
                         cleaned: false,
+                        landed: None,
                         env: None,
                         operation_id: None,
                     },

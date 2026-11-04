@@ -123,14 +123,54 @@ pub(in crate::app) fn offer_cleanup_prompt_for(
             close_workspace,
         });
     }
-    let pr_probe = Some(host.begin_pr_probe(&preview.project, &preview.record));
+    let project = task_project(domain, id);
+    let (pull_requests, base_state) = landing_for(project.clone(), &preview.record, host);
+    // A project that lands branches locally never asks the network anything.
+    let pr_probe = if pull_requests {
+        Some(host.begin_pr_probe(&preview.project, &preview.record))
+    } else {
+        None
+    };
     model.begin_cleanup_prompt(CleanupPrompt::single(cleanup_row(
         id,
         preview,
         merge_check,
         pr_probe,
+        pull_requests,
+        base_state,
     )));
     Ok(CleanupOffer::Prompted)
+}
+
+/// Whether a project lands work as pull requests, and when it does not, the local base's
+/// state for the card. A desk task has no project: the default applies.
+fn landing_for(
+    project: Option<std::path::PathBuf>,
+    record: &crate::domain::Dispatch,
+    host: &mut impl DispatchHost,
+) -> (bool, Option<dispatch::BaseState>) {
+    let Some(project) = project else {
+        return (true, None);
+    };
+    if host.workflow().pull_requests(Some(&project)) {
+        return (true, None);
+    }
+    let state = match host.base_state(&project, record) {
+        Ok(state) => state,
+        Err(error) => dispatch::BaseState {
+            error: Some(error),
+            ..dispatch::BaseState::default()
+        },
+    };
+    (false, Some(state))
+}
+
+/// The task's title, the subject a squash land commits under.
+pub(in crate::app) fn record_title(domain: &DomainState, id: uuid::Uuid) -> String {
+    domain
+        .get(id)
+        .map(|task| task.title.clone())
+        .unwrap_or_default()
 }
 
 /// Say that a converged completion is saved, and close the workspace its gone worktree left
@@ -254,9 +294,13 @@ fn cleanup_row(
     preview: dispatch::CleanupPreview,
     merge_check: Option<dispatch::MergeCheck>,
     pr_probe: Option<dispatch::PrProbe>,
+    pull_requests: bool,
+    base_state: Option<dispatch::BaseState>,
 ) -> CleanupRow {
     let mut row = CleanupRow {
         merge_check,
+        pull_requests,
+        base_state,
         check_failed: false,
         pr: crate::ui::board::CleanupPr {
             probe: pr_probe,
@@ -378,8 +422,21 @@ pub fn offer_bulk_cleanup_prompt_with_host(
                 bulk.missing.push((id, identifier, preview.record));
             }
             Ok(preview) => {
-                let pr_probe = Some(host.begin_pr_probe(&preview.project, &preview.record));
-                rows.push(cleanup_row(id, preview, merge_check, pr_probe));
+                let project = task_project(domain, id);
+                let (pull_requests, base_state) = landing_for(project.clone(), &preview.record, host);
+                let pr_probe = if pull_requests {
+                    Some(host.begin_pr_probe(&preview.project, &preview.record))
+                } else {
+                    None
+                };
+                rows.push(cleanup_row(
+                    id,
+                    preview,
+                    merge_check,
+                    pr_probe,
+                    pull_requests,
+                    base_state,
+                ));
             }
             Err(error) => bulk.refused.push((id, identifier, error.reason())),
         }

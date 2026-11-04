@@ -334,6 +334,7 @@ fn measure_herdr_reply_delivery() {
             session: "w1".into(),
             at: SystemTime::now(),
             cleaned: false,
+            landed: None,
             env: None,
             operation_id: None,
         });
@@ -477,6 +478,7 @@ fn measure_merge_then_clean_with_delete_branch_on_merge_off() {
         session: "session:stub/window:w".into(),
         at: SystemTime::now(),
         cleaned: false,
+        landed: None,
         env: None,
         operation_id: None,
     };
@@ -518,8 +520,10 @@ fn measure_merge_then_clean_with_delete_branch_on_merge_off() {
     let row = MergeRow {
         task_id: id,
         number,
+        title: String::new(),
         project: preview.project,
         record: preview.record,
+        pull_requests: true,
     };
     let outcome = pr::merge_row(&mut host, &row, MergeMethod::Squash).expect("merged");
     assert_eq!(outcome.remote_branch_left, Some(true));

@@ -386,6 +386,7 @@ fn cleaned_marker_is_optional() {
         session: "w1".into(),
         at: SystemTime::now(),
         cleaned: false,
+        landed: None,
         env: None,
         operation_id: None,
     };
@@ -465,6 +466,7 @@ fn system_inspection_sees_the_branch_checked_out_in_another_worktree() {
         session: "w9".into(),
         at: SystemTime::now(),
         cleaned: false,
+        landed: None,
         env: None,
         operation_id: None,
     };
@@ -560,6 +562,7 @@ fn system_inspection_converges_a_pruned_missing_worktree_before_the_registration
         session: "w9".into(),
         at: SystemTime::now(),
         cleaned: false,
+        landed: None,
         env: None,
         operation_id: None,
     };

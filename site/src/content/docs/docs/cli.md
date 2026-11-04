@@ -532,9 +532,14 @@ tsk status T12 started --reply "Use the v2 endpoint" --send
 | Flag | Meaning |
 | --- | --- |
 | `--clean` | After done, [clean](#clean) the task's dispatch. With none, it prints `nothing to clean`. A cleanup refusal exits 1 and leaves the task done |
-| `--merge` | First merge the task's pull request, then set done and clean |
+| `--merge` | First land the task's work, then set done and clean: merge its pull request, or its branch locally |
 
-`--merge` runs `gh pr merge` on the task's branch with the method set under `[merge]` in [`config.toml`](/docs/storage/#configuration). It never passes `--admin`, `--auto`, or `--delete-branch`, and it marks the task done only once GitHub shows the pull request merged. The first line names it: `merged T12 pull request #42 (squash)`. More in [merge the pull request](/docs/dispatch/#merge-the-pull-request).
+`--merge` lands the task's work the way its project does, from [`[workflow]` and `[merge]` in `config.toml`](/docs/storage/#how-work-lands).
+
+- **Pull requests (the default):** runs `gh pr merge` on the task's branch with the configured method. It never passes `--admin`, `--auto`, or `--delete-branch`, and it marks the task done only once GitHub shows the pull request merged. The first line names it: `merged T12 pull request #42 (squash)`.
+- **Locally (`pull_requests = false`):** merges the branch into the recorded base in your project clone, with the configured method, and never pushes. The first line names it: `merged T12 branch tsk/t12-fix-login-timeout into main (squash) · not pushed`.
+
+More in [merge the pull request](/docs/dispatch/#merge-the-pull-request) and [merge the branch locally](/docs/dispatch/#merge-the-branch-locally).
 
 | Refusal | When | Changed |
 | --- | --- | --- |
@@ -542,12 +547,19 @@ tsk status T12 started --reply "Use the v2 endpoint" --send
 | `gh-unavailable` | `gh` missing or not logged in, or no GitHub remote | Nothing |
 | `no-pr`, `pr-not-open` | No pull request for the branch, or it is not open | Nothing |
 | `pr-base-mismatch` | The pull request targets another branch than the dispatch base | Nothing |
+| `branch-missing` | Local mode: the task's branch is gone | Nothing |
+| `base-missing`, `base-behind` | Local mode: no local branch of the recorded base's name, or it lacks the commit the dispatch started from | Nothing |
+| `base-dirty`, `base-checked-out` | Local mode: the checkout holding the base has uncommitted work, or another worktree has it | Nothing |
+| `nothing-to-land` | Local mode: the base already has every commit on the branch | Nothing |
+| `land-conflict` | Local mode: the merge, squash, or rebase conflicts; it was aborted | Nothing |
+| `land-failed` | Local mode: git refused for another reason, such as a failed hook or a timeout | Nothing |
+| `workflow-config` | The `[workflow]` setting is invalid | Nothing |
 | `merge-config` | The `[merge]` setting is invalid | Nothing |
-| `merge-failed` | GitHub refused, the head is not the local branch tip, or a merge queue only accepted it | Nothing |
+| `merge-failed` | GitHub refused, the head is not the local branch tip, a merge queue only accepted it, or the local merge failed | Nothing |
 
 Cleanup and task refusals from [`tsk clean`](#clean) also apply ([exit contract](#exit-contract)).
 
-After a merge, a failure still exits non-zero: 3 when saving done failed, 1 for a cleanup refusal. If done was not saved, the pull request is merged and the task is not done: run `tsk status T12 done --clean`. A pull request that is already merged refuses `--merge` with `pr-not-open`; clean it with `tsk clean T12`.
+After a merge, a failure still exits non-zero: 3 when saving done failed, 1 for a cleanup refusal. If done was not saved, the work is landed and the task is not done: run `tsk status T12 done --clean`. A pull request that is already merged refuses `--merge` with `pr-not-open`; clean it with `tsk clean T12`.
 
 ```sh
 tsk status T12 done --merge
@@ -864,13 +876,13 @@ tsk clean <task> [--merge] [--json] [--compact] [--state-dir <dir>]
 
 | Flag | Meaning |
 | --- | --- |
-| `--merge` | First merge the task's pull request, then set done and clean, as [`tsk status T12 done --merge`](#done) does |
+| `--merge` | First land the task's work, then set done and clean, as [`tsk status T12 done --merge`](#done) does |
 | `--json` | Print the result as one JSON object |
 | `--compact` | With `--json`: leave out null and empty fields |
 
 - Uncommitted changes refuse with `dirty-worktree` and nothing is touched.
 - A dispatch made in the other host (Herdr or Rex) refuses with `other-host`. Clean it up from that host.
-- The branch is deleted only when it is merged into the recorded base. With `gh`, a pull request merged at the branch tip counts too. Otherwise the branch stays and the output says why.
+- The branch is deleted only when it is merged into the recorded base. With `gh`, a pull request merged at the branch tip counts too, and so does a branch tsk landed locally. Otherwise the branch stays and the output says why.
 - A worktree already gone counts as cleaned.
 - What an [interrupted launch](/docs/dispatch/#interrupted-launches) left is cleaned like any dispatch.
 - A dispatch on another machine is cleaned there, once you [approve](#approve) it. Without approval, or with that machine out of reach, it refuses with `host-failed` and nothing changes.
@@ -886,7 +898,7 @@ Output is one line: `cleaned T12: worktree <path> (removed), branch <name> (kept
 | `branch` | `name`, `outcome` (`removed` or `kept`), and `reason` for a kept branch |
 | `workspace` | The dispatch's Herdr workspace or Rex tab: `id`, and `outcome`: `removed`, `kept`, or `missing` |
 | `warning` | A failed fetch, or a workspace the host would not close; `null` otherwise |
-| `merge` | With `--merge`: `pr`, `url`, `method`, and `remote_branch` (`kept`, `deleted`, or `null`) |
+| `merge` | With `--merge`: `kind` (`pull_request` or `branch`), `method`, and either `pr`, `url`, `remote_branch` (`kept`, `deleted`, or `null`) for a pull request, or `branch`, `base`, and `pushed` (`false`) for a local land |
 | `status` | With `--merge`: `done` |
 
 When a step after the merge fails, `--merge --json` prints `number`, `merge`, `status`, and `error`. `status` is `null` when done was not saved. `error` has `stage` (`done` or `cleanup`), `code`, and `message`.
@@ -1399,7 +1411,7 @@ A refusal prints `tsk <command>: <code>: <message>` on stderr, such as `tsk stat
 | `artifacts` | `unknown-task`, `soft-deleted-task`, `unknown-artifact`, `invalid-artifact`, `artifact-too-long`, `empty-artifact-label`, `artifact-label-too-long` |
 | `reply` | `unknown-task`, `soft-deleted-task`, `not-blocked`, `empty-reply`, `text-too-long` |
 | `dispatch` | `unknown-task`, `soft-deleted-task`, `done-task`, `archived-task`, `no-assignee`, `assignee-not-agent`, `unknown-agent`, `agent-config`, `already-dispatched`, `other-host`, `no-host`, `other-environment`, `ambiguous-environment`, `needs-git-project`, `unknown-base`, `no-default-base`, `host-failed`, `unsafe-state-dir`; on Windows `unsupported-platform`; for another machine the codes [below](#codes-about-other-machines) |
-| `clean` | `unknown-task`, `not-dispatched`, `already-cleaned`, `dirty-worktree`, `worktree-mismatch`, `other-host`, `host-failed`, `removal-timed-out`, `partly-removed`. Windows: `files-in-use`, `path-too-long`. With `--merge`: `gh-unavailable`, `no-pr`, `pr-not-open`, `pr-base-mismatch`, `merge-failed`, `merge-config` |
+| `clean` | `unknown-task`, `not-dispatched`, `already-cleaned`, `dirty-worktree`, `worktree-mismatch`, `other-host`, `host-failed`, `removal-timed-out`, `partly-removed`. Windows: `files-in-use`, `path-too-long`. With `--merge`: `gh-unavailable`, `no-pr`, `pr-not-open`, `pr-base-mismatch`, `branch-missing`, `base-missing`, `base-behind`, `base-dirty`, `base-checked-out`, `nothing-to-land`, `land-conflict`, `land-failed`, `merge-failed`, `merge-config`, `workflow-config` |
 | `archive`, `unarchive` | `unknown-task`, `soft-deleted-task` |
 | `project title` | `unknown-project`, `title-taken`, `invalid-title` |
 | `project link`, `project add` | [On this machine](#on-this-machine) |

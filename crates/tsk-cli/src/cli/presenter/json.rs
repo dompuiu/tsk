@@ -288,17 +288,26 @@ pub fn merge_partial_json(
 }
 
 pub(super) fn merge_json(merged: &crate::cli::clean::Merged) -> serde_json::Value {
-    let outcome = &merged.outcome;
-    serde_json::json!({
-        "pr": outcome.pr.number,
-        "url": outcome.pr.url,
-        "method": outcome.method.name(),
-        "remote_branch": match outcome.remote_branch_left {
-            Some(true) => Some("kept"),
-            Some(false) => Some("deleted"),
-            None => None,
-        },
-    })
+    match &merged.outcome {
+        crate::dispatch::pr::Merged::PullRequest(outcome) => serde_json::json!({
+            "kind": "pull_request",
+            "pr": outcome.pr.number,
+            "url": outcome.pr.url,
+            "method": outcome.method.name(),
+            "remote_branch": match outcome.remote_branch_left {
+                Some(true) => Some("kept"),
+                Some(false) => Some("deleted"),
+                None => None,
+            },
+        }),
+        crate::dispatch::pr::Merged::Branch(outcome) => serde_json::json!({
+            "kind": "branch",
+            "branch": merged.record.branch,
+            "base": outcome.base,
+            "method": outcome.method.name(),
+            "pushed": false,
+        }),
+    }
 }
 
 /// Where a dispatched agent runs, as a receipt's `dispatch` object.

@@ -867,8 +867,10 @@ fn a_launch_goes_by_the_profile_there_and_the_approved_brief() {
     let row = MergeRow {
         task_id: rig.task,
         number: 1,
+        title: String::new(),
         project: APP.into(),
         record: record.clone(),
+        pull_requests: true,
     };
     let method = crate::agents::MergeMethod::Squash;
     let merged = merge_row(&mut rig.board(), &row, method).expect("merge");
@@ -1448,8 +1450,10 @@ impl Rig {
         MergeRow {
             task_id: self.task,
             number: 1,
+            title: String::new(),
             project: APP.into(),
             record: record.clone(),
+            pull_requests: true,
         }
     }
 

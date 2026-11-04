@@ -522,6 +522,7 @@ pub(super) fn dispatched_in(
                 session: workspace.into(),
                 at: std::time::SystemTime::now(),
                 cleaned: false,
+                landed: None,
                 env: None,
                 operation_id: None,
             },

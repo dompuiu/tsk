@@ -10,6 +10,7 @@ mod error;
 pub mod exec;
 mod host;
 mod launch;
+mod land;
 mod launcher;
 mod naming;
 pub mod pr;
@@ -70,7 +71,10 @@ pub use naming::{
     spawn_agent_naming, spawn_agent_naming_process, workspace_label, DispatchNames,
     NAME_AGENT_FLAG,
 };
-pub use pr::{MergeError, MergeOutcome, MergeRow, PrLookup, PrLookupError, PrProbe, PullRequest};
+pub use land::{BaseState, LandError, LandOutcome, LandRequest};
+pub use pr::{
+    MergeError, MergeOutcome, Merged, MergeRow, PrLookup, PrLookupError, PrProbe, PullRequest,
+};
 pub use record::{
     dispatch_and_save, record_launch, save_cleaned, save_recording, KeptState, Unrecordable,
 };

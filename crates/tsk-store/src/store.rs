@@ -51,7 +51,8 @@ type MigrationStep = fn(serde_json::Value) -> Result<serde_json::Value, StoreErr
 /// counter, v3 documents rewrite ready to open, v4 documents gain batch undo, v5
 /// documents gain everything [`migrate_v5_to_v6`] lists, v6 documents everything
 /// [`migrate_v6_to_v7`] lists, v7 documents what [`migrate_v7_to_v8`] lists, v8 documents
-/// what [`migrate_v8_to_v9`] lists, and v9 documents what [`migrate_v9_to_v10`] lists.
+/// what [`migrate_v8_to_v9`] lists, v9 documents what [`migrate_v9_to_v10`] lists, and v10
+/// documents a dispatch's recorded land ([`migrate_v10_to_v11`]).
 const MIGRATIONS: &[MigrationStep] = &[
     migrate_v1_to_v2,
     migrate_v2_to_v3,
@@ -62,6 +63,7 @@ const MIGRATIONS: &[MigrationStep] = &[
     migrate_v7_to_v8,
     migrate_v8_to_v9,
     migrate_v9_to_v10,
+    migrate_v10_to_v11,
 ];
 
 const _: () = assert!(
@@ -240,6 +242,13 @@ fn migrate_v9_to_v10(mut document: serde_json::Value) -> Result<serde_json::Valu
             }
         }
     }
+    Ok(document)
+}
+
+/// v10 -> v11: a dispatch record gains `landed`, the local land that replaced a pull request.
+/// A v10 record has none, which reads as "landed through a pull request or not at all", so no
+/// existing wire value changes.
+fn migrate_v10_to_v11(document: serde_json::Value) -> Result<serde_json::Value, StoreError> {
     Ok(document)
 }
 
@@ -4865,6 +4874,7 @@ mod tests {
                     session: session.into(),
                     at: UNIX_EPOCH + Duration::from_secs(1_793_817_827),
                     cleaned: false,
+                    landed: None,
                     env: None,
                     operation_id: None,
                 },

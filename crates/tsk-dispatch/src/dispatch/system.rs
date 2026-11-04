@@ -474,6 +474,26 @@ impl DispatchHost for SystemDispatchHost {
         self.remote_branch_exists_impl(project, remote, branch)
     }
 
+    fn workflow(&mut self) -> crate::agents::WorkflowSettings {
+        crate::agents::WorkflowSettings::load(&self.state_dir)
+    }
+
+    fn base_state(
+        &mut self,
+        project: &Path,
+        dispatch: &Dispatch,
+    ) -> Result<super::land::BaseState, String> {
+        super::land::system_base_state(project, dispatch)
+    }
+
+    fn land_branch(
+        &mut self,
+        project: &Path,
+        request: &super::land::LandRequest,
+    ) -> Result<super::land::LandOutcome, super::land::LandError> {
+        super::land::system_land(project, request)
+    }
+
     fn pause(&mut self, duration: Duration) {
         self.pause_impl(duration)
     }

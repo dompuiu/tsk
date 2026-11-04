@@ -443,20 +443,25 @@ pub struct CleanupRun {
     pub closing: Option<(Vec<String>, crate::dispatch::CloseJob)>,
 }
 
-/// One pull request a cleanup card's `m` merged.
+/// One task a cleanup card's `m` merged or landed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MergedPr {
     /// `T12`.
     pub identifier: String,
-    /// `PR #7 (squash)`.
+    /// `PR #7 (squash)` or `branch tsk/t12 into main (squash)`.
     pub pr: String,
     /// Whether the PR's branch was still on the remote after the merge; `None`: unknown.
     pub remote_left: Option<bool>,
+    /// A local land: the remote was never touched.
+    pub not_pushed: bool,
 }
 
 impl MergedPr {
-    /// What became of the remote branch, when known. tsk never deletes it.
+    /// What became of the remote, when known. tsk never deletes a branch.
     pub fn remote_note(&self) -> Option<&'static str> {
+        if self.not_pushed {
+            return Some("not pushed");
+        }
         match self.remote_left {
             Some(true) => Some("remote branch kept"),
             Some(false) => Some("remote branch deleted by GitHub"),

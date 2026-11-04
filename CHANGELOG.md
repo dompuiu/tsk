@@ -15,9 +15,13 @@ first added in the same Unreleased section is not an entry: edit that entry inst
 ### Breaking
 
 - This version updates your task file on its first save, and tsk 0.15 or older cannot open it afterwards. To go back, restore the `tsk.json.v8` copy beside it.
+- Store format 11 records a dispatch's local land: cleanup deletes the branch after a squash or rebase. To go back, restore the `tsk.json.v10` copy.
 
 ### Added
 
+- `[workflow] pull_requests = false` lands work locally: agents commit without pushing, and `m` merges the branch into the base instead of a pull request.
+- A `[project."<path>"] pull_requests` override lands one repository locally while others keep pull requests.
+- `[merge] method` also shapes a local land: a merge commit, one squash commit, or the branch's commits replayed onto the base.
 - One board for all your machines: pair each one with the machine that has the board, and `tsk` there works on it ([environments](https://gettsk.sh/docs/environments/)).
 - In a worktree, wherever it is, `tsk` works on the project of the main checkout.
 - `tsk project link` says which project a directory is, and `tsk project add` makes a project of it.

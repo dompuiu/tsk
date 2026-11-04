@@ -675,6 +675,7 @@ mod tests {
             session: String::new(),
             at: std::time::SystemTime::now(),
             cleaned: false,
+            landed: None,
             env: Some(rig.runner.clone()),
             operation_id: Some(operation),
         };

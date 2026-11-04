@@ -88,6 +88,7 @@ fn record(env: Option<EnvId>) -> Dispatch {
         session: "w1".into(),
         at: std::time::SystemTime::now(),
         cleaned: false,
+        landed: None,
         env,
         operation_id: None,
     }

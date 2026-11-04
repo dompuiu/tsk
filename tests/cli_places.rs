@@ -253,6 +253,7 @@ fn a_dispatched_task_stays_on_its_machine_until_it_is_cleaned_up() {
             session: "w1".into(),
             at: std::time::SystemTime::now(),
             cleaned: false,
+            landed: None,
             env: None,
             operation_id: None,
         };

@@ -400,6 +400,7 @@ impl DispatchView {
             session: _,
             at,
             cleaned,
+            landed: _,
             env,
             operation_id,
         } = run;

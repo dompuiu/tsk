@@ -372,6 +372,27 @@ pub trait DispatchHost {
     ) -> Result<bool, String> {
         Err("remote branch check is not supported".into())
     }
+    /// `[workflow]` from `config.toml`: whether this project lands work as pull requests.
+    /// A host without configuration keeps the default, pull requests.
+    fn workflow(&mut self) -> crate::agents::WorkflowSettings {
+        crate::agents::WorkflowSettings::default()
+    }
+    /// The local base's state for a cleanup card: local refs only, never the network.
+    fn base_state(
+        &mut self,
+        _project: &Path,
+        _dispatch: &Dispatch,
+    ) -> Result<super::land::BaseState, String> {
+        Ok(super::land::BaseState::default())
+    }
+    /// Merge, squash, or rebase `request`'s branch into its local base. Never pushes.
+    fn land_branch(
+        &mut self,
+        _project: &Path,
+        _request: &super::land::LandRequest,
+    ) -> Result<super::land::LandOutcome, super::land::LandError> {
+        Err(super::land::LandError::Unsupported)
+    }
     /// Wait between remote-branch checks after a merge. Only the real host sleeps.
     fn pause(&mut self, _duration: Duration) {}
     /// Whether GitHub deletes a merged pull request's branch in `project`'s repository

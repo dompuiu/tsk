@@ -1676,6 +1676,8 @@ fn sample_cleanup_prompt(task_id: Uuid) -> CleanupPrompt {
         check_failed: false,
         unreachable_remote: None,
         pr: CleanupPr::default(),
+        pull_requests: true,
+        base_state: None,
     })
 }
 

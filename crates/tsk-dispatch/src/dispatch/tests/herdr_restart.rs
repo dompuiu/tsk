@@ -147,6 +147,7 @@ mod herdr_restart_tests {
             session: "w2".into(),
             at: SystemTime::now(),
             cleaned: false,
+            landed: None,
             env: None,
             operation_id: None,
         });

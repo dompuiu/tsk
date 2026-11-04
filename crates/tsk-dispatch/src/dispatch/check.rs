@@ -33,6 +33,9 @@ pub struct EligibleDispatch {
     pub(super) project: PathBuf,
     /// The `[project."<path>"]` settings for `project`, if `config.toml` has them.
     pub(super) settings: Option<crate::agents::ProjectSettings>,
+    /// `[workflow] pull_requests` for `project`: whether the agent opens a pull request or
+    /// leaves its branch for tsk to merge.
+    pub(super) pull_requests: bool,
     pub(super) again: bool,
     pub(super) on: LaunchOn,
     /// Set when a joined machine's board asked for the launch.
@@ -302,6 +305,7 @@ fn check_inner(
             profile: crate::agents::AgentProfile::default(),
             project,
             settings: None,
+            pull_requests: true,
             again,
             on: LaunchOn::There {
                 env,
@@ -337,6 +341,7 @@ fn check_inner(
     }
     let host = host_kind.agent_host().ok_or(DispatchError::NoHost)?;
     let settings = profiles.project(&project).cloned();
+    let pull_requests = profiles.pull_requests(Some(&project));
     Ok(EligibleDispatch {
         id,
         number,
@@ -345,6 +350,7 @@ fn check_inner(
         profile,
         project,
         settings,
+        pull_requests,
         again,
         on: LaunchOn::Here(host),
         asked: None,
@@ -374,6 +380,8 @@ pub struct PromptPreview {
     pub cleaned: bool,
     /// A desk task: nothing dispatches it, and its worktree, branch, and base stay unfilled.
     pub desk: bool,
+    /// A setting that did not apply, such as a broken `[workflow]`: the default was used.
+    pub warning: Option<String>,
 }
 
 /// Render the launch the task's assignee would get, without launching or writing anything.
@@ -519,6 +527,7 @@ pub fn preview_prompt(
             worktree: &worktree,
             branch: &branch,
             base: &base,
+            pull_requests: profiles.pull_requests(project.as_deref()),
         },
         settings,
         Some(&dispatch_settings),
@@ -536,5 +545,6 @@ pub fn preview_prompt(
         predicted,
         cleaned,
         desk: project.is_none(),
+        warning: profiles.workflow_error().map(str::to_string),
     })
 }

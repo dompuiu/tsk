@@ -7,7 +7,7 @@ use std::time::Instant;
 
 use crate::app::bootstrap::record_notice_dismissals_without_blocking_persist;
 use crate::app::cleanup::runs::poll_cleanup_runs;
-use crate::app::cleanup::task_project;
+use crate::app::cleanup::{record_title, task_project};
 use crate::app::dispatch_flow::{dispatch_unchanged, report_released, save_releasing};
 use crate::app::persistence::{board_rejection_message, fail_board_save};
 
@@ -306,6 +306,11 @@ pub(in crate::app) fn begin_cleanup_merges(
     if !prompt.can_merge_any() {
         return;
     }
+    // A broken `[workflow]` would land work the wrong way, so it refuses like `[merge]` does.
+    if let Some(error) = host.workflow().error() {
+        prompt.merge_note = Some(error.to_string());
+        return;
+    }
     let method = match crate::agents::MergeMethod::load(store.path()) {
         Ok(method) => method,
         Err(error) => {
@@ -325,8 +330,10 @@ pub(in crate::app) fn begin_cleanup_merges(
                 rows.push(dispatch::MergeRow {
                     task_id: row.task_id,
                     number: row.number,
+                    title: record_title(domain, row.task_id),
                     project,
                     record: record.clone(),
+                    pull_requests: row.pull_requests,
                 });
             }
             _ => row.pr.merge_failed = Some(CleanupError::DispatchChanged.reason()),
@@ -405,12 +412,41 @@ fn land_cleanup_merges_on(
         let identifier = format!("T{}", row.number);
         match result {
             Ok(outcome) => {
+                let not_pushed = matches!(outcome, dispatch::pr::Merged::Branch(_));
+                if outcome.landed().is_some()
+                    && !dispatch_unchanged(domain, *id, row.inspected.as_ref())
+                {
+                    row.pr.merge_failed = Some(CleanupError::DispatchChanged.reason());
+                    report
+                        .unmerged
+                        .push((identifier, CleanupError::DispatchChanged.reason()));
+                    continue;
+                }
+                if let Some(landed) = outcome.landed() {
+                    if let Err(error) = domain.record_dispatch_landed(*id, landed) {
+                        row.pr.merge_failed = Some(error.to_string());
+                        report
+                            .unmerged
+                            .push((identifier, format!("the land was not recorded: {error}")));
+                        continue;
+                    }
+                    // The cleanup plan compares the dispatch it inspects with the one on the
+                    // task: a land is a change to that record, so the row follows it.
+                    row.inspected = domain.get(*id).and_then(|task| task.dispatch.clone());
+                }
+                let phrase = row.inspected.as_ref().map_or_else(
+                    || outcome.method().name().to_string(),
+                    |r| outcome.phrase(r),
+                );
+                let remote_left = outcome.remote_left();
                 report.merged.push(crate::ui::board::MergedPr {
                     identifier,
-                    pr: format!("PR #{} ({})", outcome.pr.number, outcome.method.name()),
-                    remote_left: outcome.remote_branch_left,
+                    pr: phrase,
+                    remote_left,
+                    not_pushed,
                 });
-                // The run fetches the base itself; the card's pre-merge check is moot.
+                // The run no longer waits on a base check: a PR merged on GitHub, or a
+                // branch the card just landed.
                 row.merge_check = None;
                 row.pr.merged = Some(outcome);
                 merged.push(*id);

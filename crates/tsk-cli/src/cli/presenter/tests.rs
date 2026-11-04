@@ -82,6 +82,7 @@ fn nested_fields_are_the_keys_each_object_prints() {
         session: "w1".into(),
         at: now,
         cleaned: true,
+        landed: None,
         env: None,
         operation_id: None,
     };
@@ -143,6 +144,7 @@ fn prompt_preview_prints_worktree_line_and_source_note() {
             predicted,
             cleaned,
             desk,
+            warning: None,
         })
         .stdout
     };

@@ -149,6 +149,7 @@ fn setup(label: &str) -> (std::path::PathBuf, TaskStore, DomainState, uuid::Uuid
                 session: "w1".into(),
                 at: SystemTime::now(),
                 cleaned: false,
+                landed: None,
                 env: None,
                 operation_id: None,
             },

@@ -522,6 +522,7 @@ pub(super) fn launch_here(
             session: String::new(),
             at: SystemTime::now(),
             cleaned: false,
+            landed: None,
             env: env.clone(),
             operation_id,
         },
@@ -719,6 +720,7 @@ pub(super) fn launch_here(
             worktree: &worktree,
             branch: &branch,
             base: &short_base,
+            pull_requests: eligible.pull_requests,
         },
         settings.as_ref(),
         Some(&dispatch_settings),
@@ -746,6 +748,7 @@ pub(super) fn launch_here(
         session: workspace_id,
         at: SystemTime::now(),
         cleaned: false,
+        landed: None,
         env,
         operation_id,
     };

@@ -1221,6 +1221,7 @@ fn what_home_hides_by_now_does_not_come_back_with_a_change() {
             session: "w1".into(),
             at: std::time::SystemTime::UNIX_EPOCH,
             cleaned: false,
+            landed: None,
             env: None,
             operation_id: None,
         };

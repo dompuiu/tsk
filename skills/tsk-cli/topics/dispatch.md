@@ -15,5 +15,9 @@ Only when asked. `tsk dispatch T12 --json` launches the assignee's agent in a wo
 - `unreachable`: its agent may run, so tell the user; dispatching again later finds it.
   `not-confirmed`: someone at that machine said no. `other-environment`, `runner-off`,
   `not-allowed`, `unknown-project`: the user sets up that machine.
-- After merge: `tsk clean T12`, or `tsk status T12 done --clean`; never your own worktree.
-  Merge only when asked: `tsk status T12 done --merge`.
+- After review: `tsk clean T12`, or `tsk status T12 done --clean`; never your own worktree.
+  Land only when asked: `tsk status T12 done --merge` lands the task's work the way its project
+  does, its pull request through `gh` or, with `[workflow] pull_requests = false`, its branch
+  merged into the base in the project clone, never pushed. A refusal changed nothing: report the
+  reason (`no-pr`, `pr-not-open`, `base-dirty`, `land-conflict`, `merge-failed`, …) and never
+  land another way.

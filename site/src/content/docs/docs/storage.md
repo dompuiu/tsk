@@ -84,7 +84,7 @@ A board that was already open still holds your tasks: its next save writes `tsk.
 
 ## Configuration
 
-`config.toml` in the state directory holds agent profiles, project settings, the worktree location, the merge method, board defaults, [runner settings](#runner-settings), and [backup targets](#settings).
+`config.toml` in the state directory holds agent profiles, project settings, how work lands, the worktree location, the merge method, board defaults, [runner settings](#runner-settings), and [backup targets](#settings).
 
 - The first full board open writes a starter file when none exists. It lists every setting of that version with its options and default, and holds commented examples that take effect only when you uncomment them.
 - `tsk backup setup` and `tsk backup add` also create the file when they have an entry to write. Quick capture, setup, and every other command never do. tsk never replaces an existing file, even an empty one.
@@ -195,6 +195,7 @@ worktrees = "~/code/my-app-worktrees"
 | `prompt` | Prompt replacing `[dispatch]` `prompt` and the default for this project |
 | `prompt_append` | Text added after the prompt, after `[dispatch]` `prompt_append` and before the profile's own `prompt_append`. A table sets `prompt` or `prompt_append`, not both |
 | `worktrees` | Worktree root for this repository, overriding [`[dispatch]` `worktrees`](#worktree-location). Must be absolute or start with `~`, outside the project |
+| `pull_requests` | `true` (the default) or `false` for this repository only, overriding [`[workflow]`](#how-work-lands) |
 
 - The key is the repository's path. `~` is your home folder, and a trailing slash or a symlinked spelling of the same folder still matches.
 - When two keys name the same repository, the first one in the file wins.
@@ -236,12 +237,14 @@ prompt_append = "Skip opening a pull request until tests pass."
 
 ### Merge method
 
-`m` on the [cleanup card](/docs/dispatch/#merge-the-pull-request), and `--merge` on [`tsk status … done`](/docs/cli/#status) and [`tsk clean`](/docs/cli/#clean), merge the task's pull request with the GitHub CLI. The `[merge]` table picks how:
+`m` on the [cleanup card](/docs/dispatch/#complete-and-clean-up), and `--merge` on [`tsk status … done`](/docs/cli/#status) and [`tsk clean`](/docs/cli/#clean), land the task's work: the pull request with `gh` by default, or the branch in your project clone with [`[workflow] pull_requests = false`](#how-work-lands). The `[merge]` table picks how:
 
 ```toml
 [merge]
 method = "squash"   # "merge" (the default), "squash", or "rebase"
 ```
+
+For a pull request, `method` is GitHub's merge method. For a local merge, it is the shape the base gets: a merge commit, one squash commit, or the branch's commits replayed onto the base.
 
 ### Board defaults
 
@@ -296,9 +299,10 @@ An unknown key or a bad value in one table never blocks the others. A file that 
 | Mistake | What happens |
 | --- | --- |
 | Unknown top-level key or table | Ignored, so a file written for a newer tsk still loads |
-| Unknown key inside `[agent.<name>]`, `[project."<path>"]`, `[dispatch]`, `[merge]`, `[board]`, `[runner]`, `[serve]`, or `[[backup]]` | That table is an error |
+| Unknown key inside `[agent.<name>]`, `[project."<path>"]`, `[dispatch]`, `[workflow]`, `[merge]`, `[board]`, `[runner]`, `[serve]`, or `[[backup]]` | That table is an error |
 | Broken profile or `[project."<path>"]` | The board opens without profiles and shows the error on its status row. `tsk add` and `tsk edit` with an assignee exit 2 without saving |
 | Broken `[dispatch]`, any invalid `[project."<path>"]` `worktrees`, or a `worktrees` folder that puts worktrees inside the project | Only dispatch and `--show-prompt` refuse, with `agent-config`. The board, profiles, assignment, and cleanup still work |
+| Broken `[workflow]` | The default applies (pull requests) and the error is reported where the setting is used: the cleanup card says why, and the CLI refuses |
 | Broken `[merge]` | Only merging refuses: the cleanup card says why, and the CLI refuses with `merge-config` |
 | Broken `[board]` | The board opens at the default layout and shows the error on its status row. A bad `me` leaves the layout alone and names you `you` |
 | Broken `[runner]` or `[serve]` | This machine launches nothing for its board, and `tsk runner status` exits 3 with the error |

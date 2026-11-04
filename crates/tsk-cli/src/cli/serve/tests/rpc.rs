@@ -249,6 +249,7 @@ pub(super) fn dispatched(on: Option<EnvId>) -> Dispatch {
         session: "SECRET-SESSION".into(),
         at: SystemTime::now(),
         cleaned: false,
+        landed: None,
         env: on,
         operation_id: Some(Uuid::new_v4()),
     }

@@ -267,7 +267,7 @@ pub fn dispatch_help() -> CliOutput {
 pub fn clean_help() -> CliOutput {
     help(HelpDoc {
         usage: lines(CLEAN_USAGE),
-        purpose: "Remove a dispatched task's worktree, and inside Herdr or Rex its workspace or tab, without changing its status. The branch is deleted only when it is merged into the recorded base; with gh, a pull request merged at the branch tip counts.".into(),
+        purpose: "Remove a dispatched task's worktree, and inside Herdr or Rex its workspace or tab, without changing its status. The branch is deleted only when it is merged into the recorded base: by Git ancestry, by gh for a pull request merged at the branch tip, or by the land tsk recorded.".into(),
         groups: vec![
             group("Arguments", &[("<task>", "a task number, L- name or UUID")]),
             group(
@@ -275,7 +275,7 @@ pub fn clean_help() -> CliOutput {
                 &[
                     (
                         "--merge",
-                        "first merge the task's pull request with gh, then set it done and clean",
+                        "first land the task's work (its pull request, or the branch when config.toml lands locally), then set it done and clean",
                     ),
                     ("--state-dir <dir>", "use another board store"),
                 ],
@@ -298,6 +298,9 @@ pub fn clean_help() -> CliOutput {
             "worktree-mismatch, other-host, host-failed, removal-timed-out, partly-removed".into(),
             "Windows: files-in-use, path-too-long".into(),
             "--merge: gh-unavailable, no-pr, pr-not-open, pr-base-mismatch, merge-failed, merge-config".into(),
+            "local merge: branch-missing, base-missing, base-behind, base-dirty".into(),
+            "also base-checked-out, nothing-to-land, land-conflict".into(),
+            "and land-failed, workflow-config".into(),
         ],
         exit: format!(
             "{} (code store-error)",
@@ -350,7 +353,7 @@ pub fn status_help() -> CliOutput {
                     ("--clean", "then clean its dispatch, if it has a live one"),
                     (
                         "--merge",
-                        "first merge its pull request with gh, then set done and clean",
+                        "first land its work (its pull request, or the branch when config.toml lands locally), then set done and clean",
                     ),
                 ],
             ),
@@ -418,6 +421,9 @@ pub fn status_help() -> CliOutput {
             "started: after-not-done, agent-gone, other-host, other-environment, ambiguous-environment, needs-git-project, unknown-agent, agent-config, unknown-base, no-default-base, host-failed, unsafe-state-dir, and on Windows unsupported-platform".into(),
             "done --clean: the clean codes except not-dispatched and already-cleaned".into(),
             "done --merge: the --clean codes, not-dispatched, already-cleaned, gh-unavailable, no-pr, pr-not-open, pr-base-mismatch, merge-failed, merge-config".into(),
+            "done --merge locally: branch-missing, base-missing, base-behind".into(),
+            "also base-dirty, base-checked-out, nothing-to-land, land-conflict".into(),
+            "and land-failed, workflow-config".into(),
         ],
         exit: exit_line(
             "status set, or it already had the value",

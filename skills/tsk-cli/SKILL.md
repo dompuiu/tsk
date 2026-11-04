@@ -83,9 +83,13 @@ it. `1 change to be sent`: saved, never repeat it. `L-a3f2`: a task with no numb
 
 ## Dispatch and cleanup
 
-Only when asked, and run `tsk guide dispatch` first. Never clean your own worktree. Merge only
-when asked. `already-dispatched` can be a launch still under way: wait and read the task again;
-`--again` only if asked. `no_launch`, `not-approved`: tell the user. Never run `tsk approve`.
+Only when asked, and run `tsk guide dispatch` first. Never clean your own worktree. Land only
+when asked: `tsk status T12 done --merge` lands the task's work the way its project does, its
+pull request through `gh` or, with `[workflow] pull_requests = false`, its branch merged into
+the base in the project clone, never pushed. A refusal changed nothing: report the reason and
+never land another way. `already-dispatched` can be a launch still under way: wait and read the
+task again; `--again` only if asked. `no_launch`, `not-approved`: tell the user. Never run
+`tsk approve`.
 
 ## Refine a task
 

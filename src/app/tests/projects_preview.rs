@@ -816,6 +816,8 @@ fn projects_preview_inert_click_disarms_the_right_seat_cleanup_card_double_click
         base_available: true,
         warning: None,
         workspace_exists: true,
+        pull_requests: true,
+        base_state: None,
     };
     let seat = model.input_target_mut();
     seat.begin_cleanup_prompt(crate::ui::board::CleanupPrompt::single(row));

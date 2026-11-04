@@ -238,12 +238,14 @@ fn merge_row_for(state: &DomainState, id: Uuid) -> MergeRow {
     MergeRow {
         task_id: id,
         number: task.number.expect("number"),
+        title: String::new(),
         project: PathBuf::from("/tmp/project"),
         record: Dispatch {
             base_ref: Some("refs/remotes/origin/main".into()),
             base_remote: Some("origin".into()),
             ..task.dispatch.clone().expect("dispatch")
         },
+        pull_requests: true,
     }
 }
 
@@ -401,6 +403,7 @@ fn merged_by_gh(name: &str) -> (PathBuf, PathBuf, DomainState, Uuid, SystemDispa
                 session: "w1".into(),
                 at: SystemTime::now(),
                 cleaned: false,
+                landed: None,
                 env: None,
                 operation_id: None,
             },
@@ -431,11 +434,13 @@ fn merge_it(state: &DomainState, id: Uuid, project: &Path, host: &mut SystemDisp
     let row = MergeRow {
         task_id: id,
         number: 1,
+        title: String::new(),
         project: project.to_path_buf(),
         record: state
             .get(id)
             .and_then(|task| task.dispatch.clone())
             .expect("record"),
+            pull_requests: true,
     };
     let outcome = pr::merge_row(host, &row, MergeMethod::Squash).expect("merged");
     assert_eq!(

@@ -56,7 +56,7 @@ pub(in crate::dispatch) fn without_trailing_separator(path: &str) -> String {
     }
 }
 
-pub(super) fn command_failure(name: &str, output: &Output) -> String {
+pub(in crate::dispatch) fn command_failure(name: &str, output: &Output) -> String {
     let detail = String::from_utf8_lossy(&output.stderr).trim().to_string();
     if detail.is_empty() {
         format!("{name} exited with {}", output.status)
