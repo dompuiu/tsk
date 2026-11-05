@@ -42,6 +42,7 @@ mod cli_help;
 #[cfg(unix)]
 mod cli_home;
 mod cli_list_agent;
+mod cli_migrate;
 #[cfg(unix)]
 mod cli_places;
 mod cli_receipts;

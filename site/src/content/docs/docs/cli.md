@@ -46,6 +46,7 @@ tsk list
 | [`tsk restore`](#restore) | Put a backed-up version of the store back |
 | [`tsk setup`](#setup) | Register Herdr or Rex, or install the agent skills |
 | [`tsk update`](#update) | Install the latest stable release |
+| [`tsk migrate`](#migrate) | Move a store still in `~/.tsk` to the XDG directories |
 | [`tsk guide`](#guide) | Print the agent workflow, or one topic of it |
 
 - `tsk --help` lists the commands. `tsk help <command>` and `tsk <command> --help` print the same reference for one command: usage, flags, examples, refusals, and exit codes. Help wraps at 80 columns.
@@ -54,7 +55,7 @@ tsk list
 - `add`, `status`, `edit`, `steps`, `checks`, `artifacts`, `reply`, `dispatch`, `clean`, `archive`, and `unarchive` take `--json` for a [receipt](#receipts) of the change.
 - On a [paired device](/docs/environments/#work-on-a-device), commands about tasks work on Home's board. The ones that belong to Home refuse with `home-only`.
 - `tsk --version` (or `-V`) prints `tsk <version>`. It takes no command.
-- Every command that reads or writes tasks or pairs machines takes `--state-dir <dir>` to use another [state directory](/docs/storage/#location). `setup`, `update`, and `guide` do not.
+- Every command that reads or writes tasks or pairs machines takes `--state-dir <dir>` to use another [state directory](/docs/storage/#location). `setup`, `update`, `migrate`, and `guide` do not.
 - A flag value starting with `-` needs the `=` form (`--title="-fix parser"`, `--notes="-5 degrees"`). [`tsk reply`](#reply) and [`tsk steps`](#steps) take `--` before such text instead.
 - Human output escapes terminal control characters stored in tasks. JSON keeps the text as stored.
 
@@ -1339,6 +1340,24 @@ tsk update
 ```sh
 tsk update
 ```
+
+## migrate
+
+Moves a store still in `~/.tsk` to the [data and settings directories](/docs/storage/#location), once. Until it runs, a store in `~/.tsk` keeps working.
+
+```text
+tsk migrate
+```
+
+```text
+Moved /Users/me/.tsk to:
+    Store:  /Users/me/.local/share/tsk
+    Config: /Users/me/.config/tsk/config.toml
+```
+
+A second run prints `Nothing to migrate`.
+
+**Refusals:** exit 1, nothing moved, when the new location already holds files, a board is open, or `TSK_STATE_DIR` or `TSK_CONFIG_DIR` is set. Extra arguments are a usage error, exit 2.
 
 ## guide
 

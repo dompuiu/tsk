@@ -9,6 +9,7 @@ mod human;
 mod json;
 mod list_human;
 mod list_json;
+mod migrate;
 mod project;
 mod runner;
 mod serve;
@@ -50,6 +51,7 @@ pub use json::{
     replied_json, status_json, status_many_json, steps_json, StatusExtras,
 };
 pub use list_human::list;
+pub use migrate::{migrate_error, migrate_help, migrate_usage, migrated};
 pub(crate) use list_json::{check_watch_fields, list_row_value};
 pub use project::{project_added, project_checkout_rejected, project_linked, quiet};
 pub use runner::{

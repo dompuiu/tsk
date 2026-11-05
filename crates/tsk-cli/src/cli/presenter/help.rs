@@ -244,6 +244,7 @@ pub fn top_level_help() -> String {
         "Setup\n",
         "  setup    register with Herdr or Rex, or install the agent skill\n",
         "  update   install the latest stable release\n",
+        "  migrate  move an old ~/.tsk into the XDG data and config directories\n",
         "  guide    print the agent workflow\n\n",
         "Statuses\n",
         "  open     captured, not yet picked (inbox)\n",

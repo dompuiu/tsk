@@ -131,7 +131,7 @@ pub fn run(state_dir: &Path, mode: RunMode, now: SystemTime) -> Result<Vec<Targe
         }
         Err(error) => return Err(format!("could not read tsk.json: {error}")),
     };
-    let config = match fs::read_to_string(state_dir.join("config.toml")) {
+    let config = match fs::read_to_string(crate::store::config_path(state_dir)) {
         Ok(config) => sanitized_config(&config),
         Err(error) if error.kind() == io::ErrorKind::NotFound => None,
         Err(error) => return Err(format!("could not read config.toml: {error}")),

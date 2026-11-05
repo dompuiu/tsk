@@ -8,7 +8,7 @@ The human works the board in a TUI; agents read and write the same tasks with th
 
 - macOS and Linux: `curl -fsSL https://gettsk.sh/install.sh | sh`, or `brew install smarzban/tap/tsk`.
 - Windows 10/11, ARM64 or x86-64: `irm https://www.gettsk.sh/install.ps1 | iex` in PowerShell.
-- Setup: `tsk setup herdr` connects Herdr, `tsk setup rex` binds Rex (`alt+t` board, `alt+a` capture), `tsk setup` installs agent skills (`tsk-cli`, then `tsk-coordinator`, asked separately), and `tsk update` upgrades. Details: https://www.gettsk.sh/docs/install.md
+- Setup: `tsk setup herdr` connects Herdr, `tsk setup rex` binds Rex (`alt+t` board, `alt+a` capture), `tsk setup` installs agent skills (`tsk-cli`, then `tsk-coordinator`, asked separately), and `tsk update` upgrades. Tasks live in `$XDG_DATA_HOME/tsk` and settings in `$XDG_CONFIG_HOME/tsk`; `tsk migrate` moves an old `~/.tsk`. Details: https://www.gettsk.sh/docs/install.md
 
 ## Concepts
 

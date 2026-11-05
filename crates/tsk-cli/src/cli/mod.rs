@@ -189,6 +189,7 @@ fn run_verb<R: Read>(
         Some("update") if args.get(2).map(String::as_str) == Some("--help") => {
             presenter::update_help()
         }
+        Some("migrate") => run_migrate(args),
         Some("add") => run_add(args, &mut stdin, stdin_is_tty, context),
         Some("steps") => run_steps(args, context),
         Some("checks") => run_checks(args, context),
@@ -218,7 +219,7 @@ fn run_verb<R: Read>(
             run_archive(args, verb, archive, context)
         }
         _ => presenter::usage(
-            "expected add, steps, checks, artifacts, list, watch, status, reply, dispatch, approve, clean, edit, trash, backup, restore, archive, unarchive, project, serve, join, runner, or sync command",
+            "expected add, steps, checks, artifacts, list, watch, status, reply, dispatch, approve, clean, edit, trash, backup, restore, archive, unarchive, project, serve, join, runner, sync, setup, update, migrate, or guide command",
         ),
     }
 }
@@ -227,6 +228,19 @@ fn run_verb<R: Read>(
 fn share_fetch_window(state_dir: &Option<std::path::PathBuf>) {
     let dir = common::state_dir_or_default(state_dir.clone());
     crate::git_base::remember_fetches_in(&dir);
+}
+
+/// `tsk migrate`: one-time move of a pre-XDG store. The whole verb is the move, so there is
+/// nothing to parse beyond `--help`.
+fn run_migrate(args: Vec<String>) -> CliOutput {
+    match args.get(2..).unwrap_or(&[]) {
+        [] => match crate::migrate::run() {
+            Ok(report) => presenter::migrated(&report),
+            Err(error) => presenter::migrate_error(&error),
+        },
+        [help] if help == "--help" => presenter::migrate_help(),
+        _ => presenter::migrate_usage("expected migrate, or migrate --help"),
+    }
 }
 
 fn run_help(args: Vec<String>) -> CliOutput {
@@ -267,6 +281,7 @@ fn run_help(args: Vec<String>) -> CliOutput {
             "sync" => presenter::sync_help(),
             "setup" => presenter::setup_help(),
             "update" => presenter::update_help(),
+            "migrate" => presenter::migrate_help(),
             "guide" => presenter::guide_help(),
             _ => presenter::help_usage(&format!("unknown command {verb}")),
         },

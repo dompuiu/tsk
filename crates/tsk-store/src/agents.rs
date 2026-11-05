@@ -18,7 +18,7 @@ use crate::domain::{
 };
 use crate::queue::{GroupBy, SortBy};
 
-const CONFIG_FILE: &str = "config.toml";
+use crate::store::CONFIG_FILE;
 pub const CONFIG_TEMP_PREFIX: &str = ".config.toml.tmp.";
 static CONFIG_TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
@@ -302,14 +302,15 @@ pub const STARTER_CONFIG: &str = r##"# tsk configuration
 /// The temporary file is complete and synced before one atomic hard-link creates the target.
 /// A target that already exists wins without being changed, including an empty file.
 pub fn seed_on_open(state_dir: &Path) -> io::Result<bool> {
-    let target = state_dir.join(CONFIG_FILE);
+    let target = crate::store::config_path(state_dir);
+    let dir = target.parent().unwrap_or(Path::new("."));
     // The common case is an existing file: answer without writing anything. The hard
     // link below still decides the race when two opens find it missing at once.
     if target.exists() {
         return Ok(false);
     }
-    crate::fsperm::ensure_private_dir(state_dir)?;
-    let tmp = unique_tmp_path(state_dir);
+    crate::fsperm::ensure_private_dir(dir)?;
+    let tmp = unique_tmp_path(dir);
     let write_result = (|| -> io::Result<bool> {
         let mut temp_file = create_private_temp(&tmp)?;
         temp_file.write_all(STARTER_CONFIG.as_bytes())?;
@@ -318,7 +319,7 @@ pub fn seed_on_open(state_dir: &Path) -> io::Result<bool> {
         match fs::hard_link(&tmp, &target) {
             Ok(()) => {
                 fs::remove_file(&tmp)?;
-                crate::fsperm::sync_file(&fs::File::open(state_dir)?)?;
+                crate::fsperm::sync_file(&fs::File::open(dir)?)?;
                 Ok(true)
             }
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
@@ -357,18 +358,36 @@ fn unique_tmp_path(dir: &Path) -> PathBuf {
     ))
 }
 
-/// `<state_dir>/config.toml`'s text, `None` when the file does not exist.
+/// The settings file's text, `None` when the file does not exist.
 pub(crate) fn read_config(state_dir: &Path) -> io::Result<Option<String>> {
-    match fs::read_to_string(state_dir.join(CONFIG_FILE)) {
+    match fs::read_to_string(crate::store::config_path(state_dir)) {
         Ok(content) => Ok(Some(content)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error),
     }
 }
 
-/// Replace `<state_dir>/config.toml` with `content`.
+/// Replace the settings file with `content`: a private, synced temp file renamed over the
+/// target, so a reader sees the old file or the new one, never a torn one.
 pub(crate) fn write_config(state_dir: &Path, content: &str) -> io::Result<()> {
-    write_state_file(state_dir, CONFIG_FILE, content)
+    let target = crate::store::config_path(state_dir);
+    let dir = target.parent().unwrap_or(Path::new("."));
+    crate::fsperm::ensure_private_dir(dir)?;
+    let tmp = unique_tmp_path(dir);
+    let result = (|| -> io::Result<()> {
+        let mut temp_file = create_private_temp(&tmp)?;
+        temp_file.write_all(content.as_bytes())?;
+        crate::fsperm::sync_file(&temp_file)?;
+        drop(temp_file);
+        crate::fsperm::replace_file(&tmp, &target)?;
+        #[cfg(not(windows))]
+        crate::fsperm::sync_file(&fs::File::open(dir)?)?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    result
 }
 
 /// Replace `<state_dir>/<name>` with `content`: a private, synced temp file renamed over the
@@ -502,13 +521,13 @@ fn config_stamp(path: &Path) -> ConfigStamp {
 impl ConfigDocument {
     /// Moves when the file of [`Self::read`] is written again. One `stat`.
     pub fn stamp(state_dir: impl AsRef<Path>) -> ConfigStamp {
-        config_stamp(&state_dir.as_ref().join(CONFIG_FILE))
+        config_stamp(&crate::store::config_path(state_dir.as_ref()))
     }
 
-    /// Read `<state_dir>/config.toml`, or reuse this verb's read of it (see
+    /// Read the settings file (`store::config_path`), or reuse this verb's read of it (see
     /// [`with_config_cache`]).
     pub fn read(state_dir: impl AsRef<Path>) -> Self {
-        let path = state_dir.as_ref().join(CONFIG_FILE);
+        let path = crate::store::config_path(state_dir.as_ref());
         let caching = CONFIG_CACHE.with(|cache| cache.borrow().is_some());
         if !caching {
             return Self::read_from_disk(path);
@@ -648,7 +667,8 @@ pub struct AgentProfiles {
 }
 
 impl AgentProfiles {
-    /// Load profiles from `<state_dir>/config.toml`. A missing file is an empty profile set.
+    /// Load profiles from the settings file (`store::config_path`). A missing file is an empty
+    /// profile set.
     pub fn load(state_dir: impl AsRef<Path>) -> Result<Self, AgentLoadError> {
         ConfigDocument::read(state_dir).agent_profiles()
     }
@@ -779,8 +799,8 @@ pub struct OwnerName {
 }
 
 impl OwnerName {
-    /// Read `[board] me` from `<state_dir>/config.toml`, checked against `profiles`. A missing
-    /// file, table, or key is no name; a refused name keeps `you` and says why.
+    /// Read `[board] me` from the settings file, checked against `profiles`. A missing file,
+    /// table, or key is no name; a refused name keeps `you` and says why.
     pub fn load(state_dir: impl AsRef<Path>, profiles: &AgentProfiles) -> Self {
         ConfigDocument::read(state_dir).owner_name(profiles)
     }
@@ -1148,8 +1168,8 @@ impl MergeMethod {
         }
     }
 
-    /// Read `[merge] method` from `<state_dir>/config.toml`. A missing file or table is the
-    /// default; only the `[merge]` table is validated, so a broken profile never blocks it.
+    /// Read `[merge] method` from the settings file. A missing file or table is the default;
+    /// only the `[merge]` table is validated, so a broken profile never blocks it.
     pub fn load(state_dir: impl AsRef<Path>) -> Result<Self, AgentLoadError> {
         ConfigDocument::read(state_dir).merge_method()
     }
@@ -1206,8 +1226,8 @@ pub struct WorkflowSettings {
 }
 
 impl WorkflowSettings {
-    /// Read `[workflow]` from `<state_dir>/config.toml`. A missing file, table, or key is the
-    /// default; a bad value is reported, never fatal.
+    /// Read `[workflow]` from the settings file. A missing file, table, or key is the default;
+    /// a bad value is reported, never fatal.
     pub fn load(state_dir: impl AsRef<Path>) -> Self {
         ConfigDocument::read(state_dir).workflow_settings()
     }
@@ -1322,9 +1342,9 @@ pub struct BoardDefaults {
 }
 
 impl BoardDefaults {
-    /// Read `[board]` from `<state_dir>/config.toml`. A missing file, table, or key is the
-    /// default (ungrouped, recent); only the `[board]` table is validated, so a broken
-    /// profile never blocks it.
+    /// Read `[board]` from the settings file. A missing file, table, or key is the default
+    /// (ungrouped, recent); only the `[board]` table is validated, so a broken profile never
+    /// blocks it.
     pub fn load(state_dir: impl AsRef<Path>) -> Result<Self, AgentLoadError> {
         ConfigDocument::read(state_dir).board_defaults()
     }
