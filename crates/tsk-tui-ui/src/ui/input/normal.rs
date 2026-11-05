@@ -470,6 +470,7 @@ fn map_project_picker(key: KeyEvent) -> Option<BoardIntent> {
     {
         return match key.code {
             KeyCode::Char('f') => Some(BoardIntent::File),
+            KeyCode::Char('x') => Some(BoardIntent::ProjectDelete),
             KeyCode::Char('u') => Some(BoardIntent::Undo),
             KeyCode::Char('e') => Some(BoardIntent::BeginEditProjectTitle),
             _ => None,

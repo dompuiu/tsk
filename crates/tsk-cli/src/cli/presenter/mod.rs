@@ -40,8 +40,9 @@ pub use help_tasks::{
 pub use human::status_name;
 pub use human::{
     added, archived, archived_many, artifacts, checks, checks_many, cleaned, cleaned_merged,
-    dispatched, edited, edited_many, merged, plan, project_archived, project_titled,
-    prompt_preview, replied, replied_and_sent, status, status_dispatched, status_many,
+    dispatched, edited, edited_many, merged, plan, project_archived, project_deleted,
+    project_titled, prompt_preview, replied, replied_and_sent, status, status_dispatched,
+    status_many,
     status_replied, steps, trash_restored, watch_event,
 };
 pub(crate) use json::dispatch_receipt;

@@ -470,6 +470,7 @@ pub fn board_intent_may_persist(model: &BoardModel, intent: &BoardIntent) -> boo
                 | BoardIntent::SoftDelete
                 | BoardIntent::Undo
                 | BoardIntent::File
+                | BoardIntent::ProjectDelete
                 | BoardIntent::LaunchUnarchive
                 | BoardIntent::PrimaryVerb
                 | BoardIntent::DispatchAgain
@@ -641,6 +642,19 @@ pub fn apply_intent(
         )
     {
         model.chrome.clear_pending_delete();
+    }
+    // The project picker's delete verb arms the same way: any intent other than its own
+    // confirmation route takes the arm down, so a move, a tab switch, or Esc never leaves
+    // a primed delete behind.
+    if model.chrome.pending_project_delete.is_some()
+        && !matches!(
+            intent,
+            BoardIntent::ProjectDelete
+                | BoardIntent::ConfirmCommand
+                | BoardIntent::SelectCommand(_)
+        )
+    {
+        model.chrome.pending_project_delete = None;
     }
     if model.empty_add_step_editor()
         && !matches!(

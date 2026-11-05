@@ -3,7 +3,7 @@
 use super::json::{added_json, merge_json, named, receipt, status_value, StatusExtras};
 use super::list_json::{compact_row, keep_fields};
 use crate::cli::add::FlagAddResult;
-use crate::cli::archive::{ArchiveResult, ProjectResult, ProjectTitleResult};
+use crate::cli::archive::{ArchiveResult, ProjectDeleted, ProjectResult, ProjectTitleResult};
 use crate::cli::artifacts::{AddOutcome, ArtifactsDone, ArtifactsResult};
 use crate::cli::checks::ChecksResult;
 use crate::cli::edit::EditResult;
@@ -677,6 +677,23 @@ pub fn project_titled(result: ProjectTitleResult) -> CliOutput {
     };
     CliOutput {
         stdout,
+        stderr: String::new(),
+        code: 0,
+    }
+}
+
+pub fn project_deleted(result: ProjectDeleted) -> CliOutput {
+    let noun = if result.tasks == 1 { "task" } else { "tasks" };
+    let detail = if result.tasks == 0 {
+        "no tasks".to_string()
+    } else {
+        format!("{} {noun}", result.tasks)
+    };
+    CliOutput {
+        stdout: format!(
+            "deleted project {} \u{b7} {detail}\n",
+            terminal_text(&result.name)
+        ),
         stderr: String::new(),
         code: 0,
     }

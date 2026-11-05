@@ -3,6 +3,7 @@
 use uuid::Uuid;
 
 use crate::domain::{DomainError, DomainState, HumanStatus, TaskScope, UndoEntry};
+use crate::scope::paths_equivalent;
 use crate::ui::input::BoardIntent;
 use crate::ui::tier::WideStage;
 
@@ -11,6 +12,25 @@ use super::super::model::{
 };
 use super::super::model::{PageFocus, PendingDelete};
 use super::*;
+
+/// `1 task` / `3 tasks`: the one plural rule the project delete messages share.
+fn task_count(count: usize) -> String {
+    format!("{count} {}", if count == 1 { "task" } else { "tasks" })
+}
+
+/// The project the open picker points at, on whichever tab is showing. `None` for the desk
+/// row and for an empty list.
+fn picker_selected_project(model: &BoardModel) -> Option<ProjectScopeOption> {
+    let picker = model.ui.project_picker()?;
+    match picker.tab {
+        PickerTab::Main => picker.options.get(picker.selected).cloned(),
+        PickerTab::Archived => picker
+            .archived
+            .get(picker.archived_selected)
+            .cloned()
+            .map(ProjectScopeOption::Project),
+    }
+}
 
 pub(super) fn apply_verbs(
     domain: &mut DomainState,
@@ -291,14 +311,7 @@ pub(super) fn apply_verbs(
             }
             if let Some(picker) = model.ui.project_picker() {
                 let tab = picker.tab;
-                let chosen = match tab {
-                    PickerTab::Main => picker.options.get(picker.selected).cloned(),
-                    PickerTab::Archived => picker
-                        .archived
-                        .get(picker.archived_selected)
-                        .map(|path| ProjectScopeOption::Project(path.clone())),
-                };
-                let Some(ProjectScopeOption::Project(path)) = chosen else {
+                let Some(ProjectScopeOption::Project(path)) = picker_selected_project(model) else {
                     // Main + Home (or an empty tab) is inert.
                     return Ok(ArmResult::Handled(IntentOutcome::None));
                 };
@@ -335,6 +348,85 @@ pub(super) fn apply_verbs(
                 return Ok(ArmResult::Handled(IntentOutcome::None));
             }
             // Success has no message: disappearing rows are the feedback.
+        }
+        BoardIntent::ProjectDelete => {
+            // Picker open: the first press arms the selected project, a second press on
+            // the same one deletes every task it carries and drops it from the lists.
+            if model.ui.project_picker().is_none() {
+                return Ok(ArmResult::Handled(IntentOutcome::None));
+            }
+            // The desk row is not a project, and there is nothing to delete without a pick.
+            let Some(ProjectScopeOption::Project(path)) = picker_selected_project(model) else {
+                model.chrome.pending_project_delete = None;
+                return Ok(ArmResult::Handled(IntentOutcome::None));
+            };
+            let scope_path = path.to_string_lossy().into_owned();
+            let short = crate::ui::render::short_project(&scope_path).to_string();
+            let Some(preview) = domain.project_deletion(&scope_path) else {
+                model.chrome.pending_project_delete = None;
+                model.set_message(format!("nothing to delete in {short}"));
+                return Ok(ArmResult::Handled(IntentOutcome::None));
+            };
+            let armed = model
+                .chrome
+                .pending_project_delete
+                .as_ref()
+                .is_some_and(|armed| paths_equivalent(&armed.to_string_lossy(), &scope_path));
+            if !armed {
+                model.chrome.pending_project_delete = Some(path);
+                let message = if preview.tasks == 0 {
+                    format!("press ctrl+x again to delete {short}")
+                } else {
+                    format!(
+                        "press ctrl+x again to delete {short} and its {}",
+                        task_count(preview.tasks)
+                    )
+                };
+                model.set_message(message);
+                return Ok(ArmResult::Handled(IntentOutcome::None));
+            }
+            model.chrome.pending_project_delete = None;
+            model.clear_marks();
+            let previous_visible = model.visible_ids();
+            let previous = model.selection_id;
+            let deletion = match domain.delete_project(&scope_path) {
+                Ok(deletion) => deletion,
+                Err(error) => {
+                    if error == DomainError::UnknownProject(scope_path.clone()) {
+                        model.set_message(format!("nothing to delete in {short}"));
+                    } else {
+                        model.set_message(error.to_string());
+                    }
+                    return Ok(ArmResult::Handled(IntentOutcome::None));
+                }
+            };
+            model.sync_from_domain(domain);
+            // The project is gone from every list, so a focus that pointed at it cannot
+            // outlive it. The picker path has already dropped the wide preview and the
+            // archived focus when it opened.
+            model.forget_project(&scope_path);
+            model.refresh_project_picker();
+            model.reanchor_selection(previous, &previous_visible);
+            let mut message = if deletion.tasks == 0 {
+                format!("deleted {short} \u{b7} no tasks")
+            } else {
+                format!(
+                    "deleted {short} \u{b7} {} \u{b7} ctrl+u undo",
+                    task_count(deletion.tasks)
+                )
+            };
+            if model
+                .this_repo
+                .as_ref()
+                .is_some_and(|repo| paths_equivalent(&repo.to_string_lossy(), &scope_path))
+            {
+                message.push_str(" · still here as this window's project");
+            }
+            if deletion.tasks > 0 {
+                model.chrome.undo_hint = domain.last_undo().cloned();
+            }
+            model.set_message(message);
+            return Ok(ArmResult::Handled(IntentOutcome::Persist));
         }
         BoardIntent::Undo => {
             model.clear_marks();

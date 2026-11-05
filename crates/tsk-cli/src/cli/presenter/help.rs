@@ -146,6 +146,7 @@ pub(super) const PROJECT_USAGE: &[&str] = &[
     "tsk project unarchive <name> [--state-dir <dir>]",
     "tsk project title <name> <title> [--state-dir <dir>]",
     "tsk project title <name> --clear [--state-dir <dir>]",
+    "tsk project delete <name> --yes [--state-dir <dir>]",
     "tsk project link <name> [<path>] [--state-dir <dir>]",
     "tsk project add <title> [<path>] [--state-dir <dir>]",
 ];

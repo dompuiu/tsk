@@ -322,8 +322,8 @@ pub(in crate::ui::render) const PALETTE_FOOTER: &[VerbEntry<'static>] = &[
 ];
 
 /// Legend footer for the project-scope card, with `s` naming the current order (`sort`).
-/// A narrow card sheds `↑↓ move`, then the sort, then `enter choose`, keeping the seat that
-/// is not guessable (`ctrl+f archive`) beside the way out.
+/// A narrow card sheds `↑↓ move`, then `enter`, then the sort, then `ctrl+x delete`; the
+/// seats that are not guessable (`ctrl+f archive`, `esc`) stay longest.
 /// AC-40: the picker's archived tab has its own verbs. `ctrl+f` still unarchives, it is
 /// simply not advertised beside the chord that reads as the undo of filing.
 pub(super) fn project_picker_footer(archived_tab: bool, sort: &str) -> Vec<VerbEntry<'_>> {
@@ -343,6 +343,11 @@ pub(super) fn project_picker_footer(archived_tab: bool, sort: &str) -> Vec<VerbE
         label: "title",
         shed: 2,
     };
+    let delete = VerbEntry {
+        key: "ctrl+x",
+        label: "delete",
+        shed: 1,
+    };
     if archived_tab {
         return vec![
             VerbEntry {
@@ -357,6 +362,7 @@ pub(super) fn project_picker_footer(archived_tab: bool, sort: &str) -> Vec<VerbE
             },
             sort,
             title,
+            delete,
             esc,
         ];
     }
@@ -364,12 +370,12 @@ pub(super) fn project_picker_footer(archived_tab: bool, sort: &str) -> Vec<VerbE
         VerbEntry {
             key: "↑↓",
             label: "move",
-            shed: 3,
+            shed: 4,
         },
         VerbEntry {
             key: "enter",
             label: "choose",
-            shed: 1,
+            shed: 3,
         },
         sort,
         VerbEntry {
@@ -378,6 +384,7 @@ pub(super) fn project_picker_footer(archived_tab: bool, sort: &str) -> Vec<VerbE
             shed: 0,
         },
         title,
+        delete,
         esc,
     ]
 }

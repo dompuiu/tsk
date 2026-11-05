@@ -189,7 +189,7 @@ pub fn archive_help(verb: &str) -> CliOutput {
 pub fn project_help() -> CliOutput {
     help(HelpDoc {
         usage: lines(PROJECT_USAGE),
-        purpose: "Archive, unarchive, or title a whole project, or say which directory here is one. Its tasks keep their statuses."
+        purpose: "Archive, unarchive, or title a whole project, or say which directory here is one. Its tasks keep their statuses. Delete removes the project and every task it carries."
             .into(),
         groups: vec![
             group(
@@ -212,6 +212,10 @@ pub fn project_help() -> CliOutput {
                         "title",
                         "show the project under <title>, or its folder name with --clear",
                     ),
+                    (
+                        "delete",
+                        "delete every task in the project, whatever its status, and drop the archived project",
+                    ),
                     ("link", "record that <path> is this project of the board"),
                     ("add", "make a new project of <path>"),
                 ],
@@ -220,6 +224,7 @@ pub fn project_help() -> CliOutput {
                 "Options",
                 &[
                     ("--clear", "with title: remove the title"),
+                    ("--yes", "confirm a project delete"),
                     ("--state-dir <dir>", "use another board store"),
                 ],
             ),
@@ -228,18 +233,20 @@ pub fn project_help() -> CliOutput {
             "tsk project archive atlas".into(),
             "tsk project unarchive atlas".into(),
             "tsk project title ~/sites/a/wp-content \"Site A\"".into(),
+            "tsk project delete atlas --yes".into(),
             "tsk project link atlas ~/code/atlas".into(),
         ],
         refusals: vec![
             "no project named <name> has tasks".into(),
             "project <name> is ambiguous: <paths>".into(),
             "title: unknown-project, title-taken, invalid-title".into(),
+            "deleting a project needs --yes".into(),
             "link: unknown-project, invalid-path, checkout-taken".into(),
             "add: invalid-path, checkout-taken, title-taken, invalid-title".into(),
         ],
         exit: exit_line(
-            "project archived, unarchived, titled, linked, or added, or already was",
-            Some("no project of that name has tasks, the name is ambiguous, or a value refuses"),
+            "project archived, unarchived, titled, deleted, linked, or added, or already was",
+            Some("no project of that name has tasks, the name is ambiguous, a title refuses, a delete lacks --yes, or a checkout refuses"),
             true,
         ),
     })

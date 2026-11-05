@@ -60,6 +60,9 @@ pub(in crate::ui::board) struct StatusChrome {
     pub(in crate::ui::board) saved_task: Option<Uuid>,
     /// Armed delete target set awaiting the confirming second `ctrl+x`.
     pub(in crate::ui::board) pending_delete: Option<PendingDelete>,
+    /// First `ctrl+x` in the project picker arms this project; a second press deletes it.
+    /// Any other intent disarms it, exactly like [`Self::pending_delete`].
+    pub(in crate::ui::board) pending_project_delete: Option<std::path::PathBuf>,
 }
 
 impl StatusChrome {
@@ -81,6 +84,7 @@ impl StatusChrome {
         self.undo_hint = None;
         self.undo_hint_before_save = None;
         self.pending_delete = None;
+        self.pending_project_delete = None;
     }
 }
 

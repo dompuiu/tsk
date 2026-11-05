@@ -172,13 +172,16 @@ pub enum TrashAction {
 }
 
 /// Parse `tsk trash` arguments, including argv0 and the `trash` subcommand.
-/// One project archive action.
+/// One project action.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ProjectAction {
     Archive {
         name: String,
     },
     Unarchive {
+        name: String,
+    },
+    Delete {
         name: String,
     },
     /// Set (`Some`) or clear (`None`) a project's title.
@@ -204,6 +207,8 @@ pub enum ProjectAction {
 pub struct FlagProject {
     pub action: Option<ProjectAction>,
     pub state_dir: Option<PathBuf>,
+    /// `--yes`, the project delete's confirmation.
+    pub yes: bool,
     pub help: bool,
 }
 
@@ -215,6 +220,7 @@ pub fn parse_flag_project(args: &[String]) -> Result<FlagProject, String> {
     let mut parsed = FlagProject {
         action: None,
         state_dir: None,
+        yes: false,
         help: false,
     };
     let mut clear = false;
@@ -227,6 +233,7 @@ pub fn parse_flag_project(args: &[String]) -> Result<FlagProject, String> {
         match flag {
             "--help" => parsed.help = true,
             "--clear" => clear = true,
+            "--yes" => parsed.yes = true,
             flag if flag.starts_with('-') => {
                 return Err(format!("unknown project argument {flag}"))
             }
@@ -288,14 +295,30 @@ pub fn parse_flag_project(args: &[String]) -> Result<FlagProject, String> {
                 name: (*name).to_string(),
             });
         }
+        ["delete", name] => {
+            parsed.action = Some(ProjectAction::Delete {
+                name: (*name).to_string(),
+            });
+        }
         [action, _] => return Err(format!("unknown project action {action}")),
         [action] => {
             return Err(match *action {
-                "archive" | "unarchive" | "link" | "add" => "project name is required".into(),
+                "archive" | "unarchive" | "link" | "add" | "delete" => {
+                    "project name is required".into()
+                }
                 other => format!("unknown project action {other}"),
             })
         }
         _ => unreachable!("positionals are capped at three"),
+    }
+    // `--yes` is the delete's confirmation and nothing else's flag.
+    match (&parsed.action, parsed.yes) {
+        (Some(ProjectAction::Delete { .. }), true) => {}
+        (Some(ProjectAction::Delete { .. }), false) => {
+            return Err("deleting a project needs --yes".into());
+        }
+        (_, true) => return Err("--yes is only for project delete".into()),
+        (_, false) => {}
     }
     Ok(parsed)
 }

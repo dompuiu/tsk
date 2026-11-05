@@ -347,6 +347,33 @@ impl BoardModel {
         self.reanchor_selection(previous, &previous_visible);
     }
 
+    /// Drop the session's references to a project that no longer exists: a board showing
+    /// it falls back to the desk, and the stored selection and session default scope are
+    /// cleared. The picker has already dropped the wide preview and any archived focus on
+    /// its way open, so none can point here.
+    pub(in crate::ui::board) fn forget_project(&mut self, path: &str) {
+        let showing = matches!(
+            &self.board_location,
+            BoardLocation::Project(shown) | BoardLocation::ArchivedProject(shown)
+                if paths_equivalent(&shown.to_string_lossy(), path)
+        );
+        if showing {
+            self.switch_location(BoardLocation::Desk);
+        }
+        if self
+            .selected_project
+            .as_ref()
+            .is_some_and(|selected| paths_equivalent(&selected.to_string_lossy(), path))
+        {
+            self.selected_project = None;
+        }
+        if self.session_default_scope.as_ref().is_some_and(|scope| {
+            matches!(scope, TaskScope::Project { path: scope_path } if paths_equivalent(scope_path, path))
+        }) {
+            self.session_default_scope = Some(TaskScope::Global);
+        }
+    }
+
     /// The selected project scope carried by slot 2, independent of the active surface.
     pub fn selected_project(&self) -> Option<&Path> {
         self.selected_project.as_deref()
