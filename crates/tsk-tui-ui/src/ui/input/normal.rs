@@ -98,11 +98,16 @@ pub fn map_key(mode: BoardInputMode, key: KeyEvent) -> Option<BoardIntent> {
                 Some(BoardIntent::ConfirmEditNext)
             } else if key.code == KeyCode::Enter && key.modifiers.is_empty() {
                 Some(BoardIntent::ConfirmEdit)
-            } else if matches!(key.code, KeyCode::Up | KeyCode::Down) && key.modifiers.is_empty() {
-                Some(if key.code == KeyCode::Up {
-                    BoardIntent::PageScrollUp
-                } else {
-                    BoardIntent::PageScrollDown
+            } else if matches!(
+                key.code,
+                KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown
+            ) && key.modifiers.is_empty()
+            {
+                Some(match key.code {
+                    KeyCode::PageUp => BoardIntent::PageJumpUp,
+                    KeyCode::PageDown => BoardIntent::PageJumpDown,
+                    KeyCode::Up => BoardIntent::PageScrollUp,
+                    _ => BoardIntent::PageScrollDown,
                 })
             } else if key.modifiers.contains(KeyModifiers::CONTROL)
                 && !key
@@ -293,6 +298,8 @@ fn map_task_page(key: KeyEvent) -> Option<BoardIntent> {
         }
         KeyCode::Up | KeyCode::Char('k') if !extra => Some(BoardIntent::PageScrollUp),
         KeyCode::Down | KeyCode::Char('j') if !extra => Some(BoardIntent::PageScrollDown),
+        KeyCode::PageUp if !extra => Some(BoardIntent::PageJumpUp),
+        KeyCode::PageDown if !extra => Some(BoardIntent::PageJumpDown),
         _ => None,
     }
 }

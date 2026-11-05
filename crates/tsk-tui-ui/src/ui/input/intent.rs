@@ -455,6 +455,10 @@ pub enum BoardIntent {
     PageScrollUp,
     /// Task page view mode: scroll the notes body one wrapped row down.
     PageScrollDown,
+    /// `PageUp` on the task page: scroll the shared body one painted viewport up.
+    PageJumpUp,
+    /// `PageDown` on the task page: scroll the shared body one painted viewport down.
+    PageJumpDown,
     /// Mouse-wheel scrolling is content-only: it never enters step-cursor navigation
     /// when the shared page body has reached an edge.
     PageWheelScrollUp,

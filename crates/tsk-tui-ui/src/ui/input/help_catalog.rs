@@ -385,6 +385,12 @@ fn help_bindings() -> Vec<HelpBinding> {
         ),
         help_binding(
             HelpGroup::Navigation,
+            "page up / page down",
+            "scroll a full screen (task page)",
+            "move view notes steps",
+        ),
+        help_binding(
+            HelpGroup::Navigation,
             "←/h · →/l",
             "slide board / task panes (wide)",
             "move view slider",
