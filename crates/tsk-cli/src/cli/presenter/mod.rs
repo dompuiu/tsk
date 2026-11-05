@@ -42,8 +42,7 @@ pub use human::{
     added, archived, archived_many, artifacts, checks, checks_many, cleaned, cleaned_merged,
     dispatched, edited, edited_many, merged, plan, project_archived, project_deleted,
     project_titled, prompt_preview, replied, replied_and_sent, status, status_dispatched,
-    status_many,
-    status_replied, steps, trash_restored, watch_event,
+    status_many, status_replied, steps, trash_restored, watch_event,
 };
 pub(crate) use json::dispatch_receipt;
 pub use json::{
@@ -52,8 +51,8 @@ pub use json::{
     replied_json, status_json, status_many_json, steps_json, StatusExtras,
 };
 pub use list_human::list;
-pub use migrate::{migrate_error, migrate_help, migrate_usage, migrated};
 pub(crate) use list_json::{check_watch_fields, list_row_value};
+pub use migrate::{migrate_error, migrate_help, migrate_usage, migrated};
 pub use project::{project_added, project_checkout_rejected, project_linked, quiet};
 pub use runner::{
     runner_enrolled, runner_forgot, runner_help, runner_placed, runner_standing, runner_trusts,

@@ -1832,16 +1832,12 @@ fn parse_projects(
                 .as_table_like()
                 .ok_or_else(|| refuse("must be a [project.\"<path>\"] table"))?;
             // `worktrees` is validated by `DispatchSettings` so a bad value keeps profiles usable.
-            if let Some(key) = table
-                .iter()
-                .map(|(key, _)| key)
-                .find(|key| {
-                    !matches!(
-                        *key,
-                        "review_on" | "prompt" | "prompt_append" | "worktrees" | "pull_requests"
-                    )
-                })
-            {
+            if let Some(key) = table.iter().map(|(key, _)| key).find(|key| {
+                !matches!(
+                    *key,
+                    "review_on" | "prompt" | "prompt_append" | "worktrees" | "pull_requests"
+                )
+            }) {
                 return Err(refuse(&format!("unknown key {key:?}")));
             }
             let string = |key: &str| {

@@ -9,8 +9,8 @@ mod elsewhere;
 mod error;
 pub mod exec;
 mod host;
-mod launch;
 mod land;
+mod launch;
 mod launcher;
 mod naming;
 pub mod pr;
@@ -59,6 +59,7 @@ pub use error::{
 };
 pub use exec::{EnvironmentExecutor, ExecServer, ExecutionRouter, LocalExecutor, RemoteExecutor};
 pub use host::HostKind;
+pub use land::{BaseState, LandError, LandOutcome, LandRequest};
 pub use launch::{
     commit_launch, launch_bulk_job, launch_with_host, run_with_host, run_with_host_base,
     undo_launch, unrecorded, unrecorded_save, LaunchUndo, Launched, LeftBehind,
@@ -71,9 +72,8 @@ pub use naming::{
     spawn_agent_naming, spawn_agent_naming_process, workspace_label, DispatchNames,
     NAME_AGENT_FLAG,
 };
-pub use land::{BaseState, LandError, LandOutcome, LandRequest};
 pub use pr::{
-    MergeError, MergeOutcome, Merged, MergeRow, PrLookup, PrLookupError, PrProbe, PullRequest,
+    MergeError, MergeOutcome, MergeRow, Merged, PrLookup, PrLookupError, PrProbe, PullRequest,
 };
 pub use record::{
     dispatch_and_save, record_launch, save_cleaned, save_recording, KeptState, Unrecordable,

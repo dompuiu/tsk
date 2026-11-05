@@ -3,7 +3,9 @@
 //! `tsk --open-board` and `tsk --open-capture` are the actions `tsk setup herdr` registers:
 //! they run the open-or-focus logic in this process, with no shell, PowerShell or second
 //! tsk. A source checkout's `scripts/open-board.{sh,ps1}` do the same through
-//! `tsk --find-board-pane` and `tsk --find-board-tab`, so those stay.
+//! `tsk --find-board-pane` and `tsk --find-board-tab`, so those stay. Lookup is scoped to
+//! the invoking tab: each Herdr tab keeps its own board, so a board in another tab never
+//! stands in for the current one.
 
 use std::ffi::{OsStr, OsString};
 use std::io::{self, Read, Write};
@@ -14,33 +16,39 @@ use serde_json::Value;
 /// Board pane label as declared in herdr-plugin.toml `[[panes]]`.
 pub const BOARD_PANE_LABEL: &str = "tsk";
 
-/// Read pane-list JSON from `stdin` and print the first flag-safe Tasks pane id.
+/// Host variable naming the invoking tab; a board is found only in this tab.
+pub const TAB_ENV: &str = "HERDR_TAB_ID";
+
+/// Read pane-list JSON from `stdin` and print the first flag-safe Tasks pane id
+/// in `tab`, or in any tab when `tab` is `None`.
 ///
 /// Exit code semantics are handled by the binary: returns `Ok(Some(id))` when found,
 /// `Ok(None)` when no matching pane, `Err` on I/O or unparseable JSON.
-pub fn find_board_pane_from_stdin() -> io::Result<Option<String>> {
+pub fn find_board_pane_from_stdin(tab: Option<&str>) -> io::Result<Option<String>> {
     let mut buf = String::new();
     io::stdin().read_to_string(&mut buf)?;
-    Ok(find_board_pane_id(&buf))
+    Ok(find_board_pane_id(&buf, tab))
 }
 
-/// Read pane-list JSON from stdin and find the first Tasks pane's tab.
-pub fn find_board_tab_from_stdin() -> io::Result<Option<String>> {
+/// Read pane-list JSON from stdin and find the tab of the first Tasks pane in `tab`.
+pub fn find_board_tab_from_stdin(tab: Option<&str>) -> io::Result<Option<String>> {
     let mut buf = String::new();
     io::stdin().read_to_string(&mut buf)?;
-    Ok(find_board_tab_id(&buf))
+    Ok(find_board_tab_id(&buf, tab))
 }
 
 /// Parse herdr `pane list` JSON and return the first flag-safe Tasks pane_id.
 ///
-/// Matches panes whose `label` equals `"tsk"`.
+/// Matches panes whose `label` equals `"tsk"`. A `tab` filter keeps the match
+/// inside the invoking tab; a pane without a `tab_id` never matches a filtered
+/// lookup, because it cannot prove it belongs to this tab.
 ///
 /// A terminal title is not a board identity: it can be the standalone `tsk` binary's
 /// default title in an unrelated pane. Pane ids must be non-empty, not start with `-`,
 /// and match `[A-Za-z0-9_.:-]+` so they are safe to pass as a CLI argument to
 /// `plugin pane focus`.
-pub fn find_board_pane_id(json: &str) -> Option<String> {
-    find_board_pane(json)?
+pub fn find_board_pane_id(json: &str, tab: Option<&str>) -> Option<String> {
+    find_board_pane(json, tab)?
         .get("pane_id")?
         .as_str()
         .map(str::to_owned)
@@ -48,13 +56,13 @@ pub fn find_board_pane_id(json: &str) -> Option<String> {
 
 /// Return the tab belonging to the same pane chosen by [`find_board_pane_id`].
 /// Missing or unsafe tab ids refuse rather than selecting a different board.
-pub fn find_board_tab_id(json: &str) -> Option<String> {
-    let pane = find_board_pane(json)?;
+pub fn find_board_tab_id(json: &str, tab: Option<&str>) -> Option<String> {
+    let pane = find_board_pane(json, tab)?;
     let tab_id = pane.get("tab_id")?.as_str()?;
     is_flag_safe_pane_id(tab_id).then(|| tab_id.to_owned())
 }
 
-fn find_board_pane(json: &str) -> Option<Value> {
+fn find_board_pane(json: &str, tab: Option<&str>) -> Option<Value> {
     let data: Value = serde_json::from_str(json).ok()?;
     let panes = data
         .get("result")
@@ -65,6 +73,11 @@ fn find_board_pane(json: &str) -> Option<Value> {
         let label = pane.get("label").and_then(|v| v.as_str()).unwrap_or("");
         if label != BOARD_PANE_LABEL {
             continue;
+        }
+        if let Some(tab) = tab {
+            if pane.get("tab_id").and_then(|v| v.as_str()) != Some(tab) {
+                continue;
+            }
         }
         let pid = pane.get("pane_id").and_then(|v| v.as_str()).unwrap_or("");
         if is_flag_safe_pane_id(pid) {
@@ -103,15 +116,16 @@ pub trait LaunchHost {
     fn run(&mut self, args: &[&str]) -> bool;
 }
 
-/// `tsk --open-board`: focus the invoking workspace's board, across its tabs, or open one
-/// beside the invoking pane. `env` reads the Herdr context; an empty value counts as unset.
+/// `tsk --open-board`: focus the invoking tab's board, or open one beside the invoking
+/// pane. A board in another tab never stands in for this tab's board and never moves focus.
+/// `env` reads the Herdr context; an empty value counts as unset.
 pub fn plan_open_board(
     env: impl Fn(&str) -> Option<String>,
     host: &mut impl LaunchHost,
     stderr: &mut impl Write,
 ) -> Launch {
     let var = |name: &str| env(name).filter(|value| !value.is_empty());
-    let (Some(workspace), Some(target_pane), Some(origin_tab)) = (
+    let (Some(workspace), Some(target_pane), Some(invoking_tab)) = (
         var("HERDR_WORKSPACE_ID"),
         var("HERDR_PANE_ID"),
         var("HERDR_TAB_ID"),
@@ -127,16 +141,7 @@ pub fn plan_open_board(
         let _ = writeln!(stderr, "tsk: could not list panes in workspace {workspace}");
         return Launch::Exit(1);
     };
-    if let Some(pane) = find_board_pane_id(&panes) {
-        let Some(tab) = find_board_tab_id(&panes) else {
-            let _ = writeln!(stderr, "tsk: could not locate the existing board tab");
-            return Launch::Exit(1);
-        };
-        // Herdr 0.9.0 plugin pane focus updates server focus but does not navigate attached
-        // clients. Activate the tab through the public navigation route first.
-        if !host.run(&["tab", "focus", &tab]) {
-            return Launch::Exit(1);
-        }
+    if let Some(pane) = find_board_pane_id(&panes, Some(&invoking_tab)) {
         // Focusing the existing pane preserves the board's current view and edits.
         if host.run(&["plugin", "pane", "focus", &pane]) {
             return Launch::Exit(0);
@@ -144,11 +149,6 @@ pub fn plan_open_board(
     }
     // Split placement requires a target pane, not a workspace argument: anchoring it to the
     // invoking pane keeps a focus change from redirecting creation to another workspace.
-    // Plugin open does not navigate attached clients either, so return to the invoking tab
-    // first, including when a stale board was found in another tab.
-    if !host.run(&["tab", "focus", &origin_tab]) {
-        return Launch::Exit(1);
-    }
     Launch::HandOff(
         [
             "plugin",
@@ -319,6 +319,7 @@ mod tests {
         }
     }
 
+    const BOARD_IN_T1: &str = r#"{"result":{"panes":[{"pane_id":"w0:p2","workspace_id":"w0","tab_id":"w0:t1","label":"tsk"}]}}"#;
     const BOARD_IN_T2: &str = r#"{"result":{"panes":[{"pane_id":"w0:p2","workspace_id":"w0","tab_id":"w0:t2","label":"tsk"}]}}"#;
 
     fn context(name: &str) -> Option<String> {
@@ -346,46 +347,48 @@ mod tests {
     }
 
     #[test]
-    fn open_board_focuses_the_existing_board_tab_then_pane() {
-        let mut host = FakeHerdr::new(Some(BOARD_IN_T2));
+    fn open_board_focuses_the_invoking_tabs_board() {
+        let mut host = FakeHerdr::new(Some(BOARD_IN_T1));
         assert_eq!(plan(&mut host), (Launch::Exit(0), String::new()));
         assert_eq!(
             host.calls,
-            [
-                "pane list --workspace w0",
-                "tab focus w0:t2",
-                "plugin pane focus w0:p2"
-            ]
+            ["pane list --workspace w0", "plugin pane focus w0:p2"]
         );
     }
 
     #[test]
+    fn open_board_opens_a_new_pane_when_only_another_tab_has_a_board() {
+        let mut host = FakeHerdr::new(Some(BOARD_IN_T2));
+        assert_eq!(plan(&mut host), (split_open(), String::new()));
+        assert_eq!(host.calls, ["pane list --workspace w0"]);
+    }
+
+    #[test]
     fn open_board_opens_a_split_in_the_invoking_tab_when_no_board_exists() {
-        for panes in [r#"{"result":{"panes":[]}}"#, "not json"] {
+        for panes in [
+            r#"{"result":{"panes":[]}}"#,
+            "not json",
+            r#"{"result":{"panes":[{"pane_id":"w0:p2","label":"tsk"}]}}"#,
+        ] {
             let mut host = FakeHerdr::new(Some(panes));
             assert_eq!(plan(&mut host), (split_open(), String::new()));
-            assert_eq!(host.calls, ["pane list --workspace w0", "tab focus w0:t1"]);
+            assert_eq!(host.calls, ["pane list --workspace w0"]);
         }
     }
 
     #[test]
     fn open_board_replaces_a_stale_board_from_the_invoking_tab() {
-        let mut host = FakeHerdr::new(Some(BOARD_IN_T2));
+        let mut host = FakeHerdr::new(Some(BOARD_IN_T1));
         host.failing.push("plugin pane focus w0:p2");
         assert_eq!(plan(&mut host), (split_open(), String::new()));
         assert_eq!(
             host.calls,
-            [
-                "pane list --workspace w0",
-                "tab focus w0:t2",
-                "plugin pane focus w0:p2",
-                "tab focus w0:t1"
-            ]
+            ["pane list --workspace w0", "plugin pane focus w0:p2"]
         );
     }
 
     #[test]
-    fn open_board_refusals_never_open_a_second_board() {
+    fn open_board_list_failure_never_opens_a_second_board() {
         let mut host = FakeHerdr::new(None);
         assert_eq!(
             plan(&mut host),
@@ -395,29 +398,6 @@ mod tests {
             )
         );
         assert_eq!(host.calls, ["pane list --workspace w0"]);
-
-        let mut host = FakeHerdr::new(Some(
-            r#"{"result":{"panes":[{"pane_id":"w0:p2","label":"tsk"}]}}"#,
-        ));
-        assert_eq!(
-            plan(&mut host),
-            (
-                Launch::Exit(1),
-                "tsk: could not locate the existing board tab\n".into()
-            )
-        );
-        assert_eq!(host.calls, ["pane list --workspace w0"]);
-
-        for failing in ["tab focus w0:t2", "tab focus w0:t1"] {
-            let mut host = FakeHerdr::new(Some(if failing.ends_with("t2") {
-                BOARD_IN_T2
-            } else {
-                r#"{"result":{"panes":[]}}"#
-            }));
-            host.failing.push(failing);
-            assert_eq!(plan(&mut host), (Launch::Exit(1), String::new()));
-            assert_eq!(host.calls.last().map(String::as_str), Some(failing));
-        }
     }
 
     #[test]
@@ -459,17 +439,20 @@ mod tests {
         );
     }
 
+    const TAB: Option<&str> = Some("w0:t1");
+
     #[test]
     fn finds_tasks_pane_by_label() {
         let json = r#"{
             "result": {
                 "panes": [
                     {"pane_id": "w0:p1", "label": "Editor", "terminal_title_stripped": "nvim"},
-                    {"pane_id": "w0:p2", "label": "tsk", "terminal_title_stripped": "tsk"}
+                    {"pane_id": "w0:p2", "tab_id": "w0:t1", "label": "tsk", "terminal_title_stripped": "tsk"}
                 ]
             }
         }"#;
-        assert_eq!(find_board_pane_id(json).as_deref(), Some("w0:p2"));
+        assert_eq!(find_board_pane_id(json, TAB).as_deref(), Some("w0:p2"));
+        assert_eq!(find_board_pane_id(json, None).as_deref(), Some("w0:p2"));
     }
 
     #[test]
@@ -477,11 +460,11 @@ mod tests {
         let json = r#"{
             "result": {
                 "panes": [
-                    {"pane_id": "w1:p0", "label": "shell", "terminal_title_stripped": "tsk"}
+                    {"pane_id": "w1:p0", "tab_id": "w1:t1", "label": "shell", "terminal_title_stripped": "tsk"}
                 ]
             }
         }"#;
-        assert_eq!(find_board_pane_id(json), None);
+        assert_eq!(find_board_pane_id(json, TAB), None);
     }
 
     #[test]
@@ -489,13 +472,13 @@ mod tests {
         let json = r#"{
             "result": {
                 "panes": [
-                    {"pane_id": "--evil", "label": "tsk"},
-                    {"pane_id": "bad id", "label": "tsk"},
-                    {"pane_id": "w0:p9", "label": "tsk"}
+                    {"pane_id": "--evil", "tab_id": "w0:t1", "label": "tsk"},
+                    {"pane_id": "bad id", "tab_id": "w0:t1", "label": "tsk"},
+                    {"pane_id": "w0:p9", "tab_id": "w0:t1", "label": "tsk"}
                 ]
             }
         }"#;
-        assert_eq!(find_board_pane_id(json).as_deref(), Some("w0:p9"));
+        assert_eq!(find_board_pane_id(json, TAB).as_deref(), Some("w0:p9"));
     }
 
     #[test]
@@ -503,11 +486,32 @@ mod tests {
         let json = r#"{
             "result": {
                 "panes": [
-                    {"pane_id": "w0:p1", "label": "shell", "terminal_title_stripped": "zsh"}
+                    {"pane_id": "w0:p1", "tab_id": "w0:t1", "label": "shell", "terminal_title_stripped": "zsh"}
                 ]
             }
         }"#;
-        assert_eq!(find_board_pane_id(json), None);
+        assert_eq!(find_board_pane_id(json, TAB), None);
+    }
+
+    #[test]
+    fn a_board_in_another_tab_is_not_the_invoking_tabs_board() {
+        let json = r#"{"result":{"panes":[
+            {"pane_id":"w0:p2","tab_id":"w0:t2","label":"tsk"},
+            {"pane_id":"w0:p3","tab_id":"w0:t3","label":"tsk"}
+        ]}}"#;
+        assert_eq!(find_board_pane_id(json, TAB), None);
+        assert_eq!(find_board_tab_id(json, TAB), None);
+        // Without a filter the first board still wins, for a direct standalone call.
+        assert_eq!(find_board_pane_id(json, None).as_deref(), Some("w0:p2"));
+    }
+
+    #[test]
+    fn a_pane_without_tab_id_never_matches_a_filtered_lookup() {
+        let json = r#"{"result":{"panes":[
+            {"pane_id":"w0:p2","label":"tsk"},
+            {"pane_id":"w0:p3","tab_id":"w0:t1","label":"tsk"}
+        ]}}"#;
+        assert_eq!(find_board_pane_id(json, TAB).as_deref(), Some("w0:p3"));
     }
 
     #[test]
@@ -518,8 +522,9 @@ mod tests {
             {"pane_id":"w0:p2","tab_id":"w0:t2","label":"tsk"},
             {"pane_id":"w0:p3","tab_id":"w0:t3","label":"tsk"}
         ]}}"#;
-        assert_eq!(find_board_pane_id(json).as_deref(), Some("w0:p2"));
-        assert_eq!(find_board_tab_id(json).as_deref(), Some("w0:t2"));
+        assert_eq!(find_board_pane_id(json, None).as_deref(), Some("w0:p2"));
+        assert_eq!(find_board_tab_id(json, None).as_deref(), Some("w0:t2"));
+        assert_eq!(find_board_pane_id(json, TAB), None);
     }
 
     #[test]
@@ -536,19 +541,22 @@ mod tests {
                 {"pane_id":"w0:p3","tab_id":"w0:t3","label":"tsk"}
             ]}})
             .to_string();
-            assert_eq!(find_board_pane_id(&json).as_deref(), Some("w0:p2"));
-            assert_eq!(find_board_tab_id(&json), None);
+            assert_eq!(find_board_pane_id(&json, None).as_deref(), Some("w0:p2"));
+            assert_eq!(find_board_tab_id(&json, None), None);
         }
-        assert_eq!(find_board_tab_id("not json"), None);
+        assert_eq!(find_board_tab_id("not json", None), None);
         assert_eq!(
-            find_board_tab_id(r#"{"result":{"panes":[{"pane_id":"w0:p2","label":"tsk"}]}}"#),
+            find_board_tab_id(
+                r#"{"result":{"panes":[{"pane_id":"w0:p2","label":"tsk"}]}}"#,
+                None
+            ),
             None
         );
     }
 
     #[test]
     fn returns_none_on_invalid_json() {
-        assert_eq!(find_board_pane_id("not json"), None);
-        assert_eq!(find_board_pane_id("{}"), None);
+        assert_eq!(find_board_pane_id("not json", TAB), None);
+        assert_eq!(find_board_pane_id("{}", TAB), None);
     }
 }

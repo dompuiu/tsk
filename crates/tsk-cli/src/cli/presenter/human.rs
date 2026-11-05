@@ -394,7 +394,10 @@ pub fn prompt_preview(preview: PromptPreview) -> CliOutput {
         stdout.push_str("desk task: a start only sets the status, so worktree, branch, and base stay unfilled\n");
     }
     if let Some(warning) = &preview.warning {
-        stdout.push_str(&format!("warning: {}\n", crate::text::terminal_text(warning)));
+        stdout.push_str(&format!(
+            "warning: {}\n",
+            crate::text::terminal_text(warning)
+        ));
     }
     stdout.push_str("prompt:\n");
     for line in prompt.split('\n') {

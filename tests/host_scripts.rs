@@ -1,7 +1,8 @@
 //! Host Adapter launcher contract.
 //! `tsk --open-board` and `tsk --open-capture` are the installed plugin's actions; a source
 //! checkout's bash scripts do the same. Each scenario runs both against one fake herdr
-//! (no live herdr). Manual: second open-board focuses the same Tasks board.
+//! (no live herdr). Manual: second open-board focuses the same tab's Tasks board,
+//! and another tab opens its own.
 #![cfg(unix)]
 
 use std::fs;
@@ -162,15 +163,48 @@ impl Drop for Launcher {
 }
 
 #[test]
-fn open_board_focuses_current_workspace_board_even_in_another_tab() {
+fn open_board_focuses_only_the_invoking_tabs_board() {
     for kind in KINDS {
         let launcher = Launcher::of(kind);
         let output = launcher.run("existing", Some("w0"));
         assert!(output.status.success(), "{kind:?}: {output:?}");
         assert_eq!(
             launcher.calls(),
-            "pane list --workspace w0\ntab focus w0:t2\nplugin pane focus w0:p2\n"
+            "pane list --workspace w0\nplugin pane focus w0:p2\n"
         );
+    }
+}
+
+#[test]
+fn open_board_opens_a_new_pane_when_only_another_tab_has_a_board() {
+    for kind in KINDS {
+        let launcher = Launcher::of(kind);
+        let output = launcher.run("other-tab", Some("w0"));
+        assert!(output.status.success(), "{kind:?}: {output:?}");
+        let calls = launcher.calls();
+        assert!(
+            calls.starts_with("pane list --workspace w0\n"),
+            "{kind:?}: {calls}"
+        );
+        assert!(!calls.contains("plugin pane focus"), "{kind:?}: {calls}");
+        assert!(!calls.contains("tab focus"), "{kind:?}: {calls}");
+        let open = calls
+            .lines()
+            .find(|line| line.starts_with("plugin pane open "))
+            .expect("open call");
+        assert!(open.contains("--target-pane w0:p1"), "{kind:?}: {open}");
+    }
+}
+
+#[test]
+fn open_board_pane_without_tab_id_opens_a_board_for_the_invoking_tab() {
+    for kind in KINDS {
+        let launcher = Launcher::of(kind);
+        let output = launcher.run("missing-tab", Some("w0"));
+        assert!(output.status.success(), "{kind:?}: {output:?}");
+        let calls = launcher.calls();
+        assert!(!calls.contains("plugin pane focus"), "{kind:?}: {calls}");
+        assert!(calls.contains("plugin pane open "), "{kind:?}: {calls}");
     }
 }
 
@@ -220,45 +254,17 @@ fn open_board_opens_locally_when_only_other_workspaces_have_boards() {
 }
 
 #[test]
-fn open_board_missing_tab_refuses_without_creating_a_duplicate() {
-    for kind in KINDS {
-        let launcher = Launcher::of(kind);
-        let output = launcher.run("missing-tab", Some("w0"));
-        assert!(!output.status.success(), "{kind:?}: {output:?}");
-        assert_eq!(launcher.calls(), "pane list --workspace w0\n");
-        assert!(String::from_utf8_lossy(&output.stderr).contains("board tab"));
-    }
-}
-
-#[test]
-fn open_board_tab_focus_failure_does_not_focus_or_duplicate_the_board() {
-    for kind in KINDS {
-        let launcher = Launcher::of(kind);
-        let output = launcher.run("tab-focus-failure", Some("w0"));
-        assert!(!output.status.success(), "{kind:?}: {output:?}");
-        assert_eq!(
-            launcher.calls(),
-            "pane list --workspace w0\ntab focus w0:t2\n"
-        );
-    }
-}
-
-#[test]
-fn open_board_stale_focus_falls_back_to_a_visible_board_in_the_invoking_tab() {
+fn open_board_focus_failure_opens_a_replacement_in_the_invoking_tab() {
     for kind in KINDS {
         let launcher = Launcher::of(kind);
         let output = launcher.run("focus-failure", Some("w0"));
         assert!(output.status.success(), "{kind:?}: {output:?}");
         let calls = launcher.calls();
-        assert_eq!(
-            read(&launcher.root.join("visible-tab")),
-            read(&launcher.root.join("opened-tab")),
-            "the replacement must be visible, not merely focused on the server"
-        );
         assert!(
-            calls.contains("plugin pane focus w0:p2\ntab focus w0:t1\nplugin pane open "),
+            calls.contains("plugin pane focus w0:p2\nplugin pane open "),
             "{kind:?}: {calls}"
         );
+        assert!(!calls.contains("tab focus"), "{kind:?}: {calls}");
         let open = calls
             .lines()
             .find(|line| line.starts_with("plugin pane open "))
@@ -347,7 +353,7 @@ fn native_launchers_match_the_scripts_call_for_call() {
         (true, "existing"),
         (true, "absent"),
         (true, "missing-tab"),
-        (true, "tab-focus-failure"),
+        (true, "other-tab"),
         (true, "focus-failure"),
         (true, "list-failure"),
         (true, "open-failure"),
@@ -520,6 +526,14 @@ fn open_board_has_idempotent_focus_list_logic() {
     assert!(
         active.contains("target/release/tsk") || active.contains("TSK_BIN"),
         "open-board must locate plugin binary relative to script (or TSK_BIN)"
+    );
+    assert!(
+        active.contains("HERDR_TAB_ID"),
+        "open-board must require the invoking tab so board lookup stays inside it"
+    );
+    assert!(
+        !active.contains("tab focus"),
+        "open-board must never navigate tabs: each tab keeps its own board"
     );
 
     // No bare python3 dependency for focus logic.

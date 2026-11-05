@@ -875,9 +875,7 @@ fn show_prompt_prints_the_layered_launch_for_any_status_and_writes_nothing() {
     );
     assert_eq!(local.code, 0, "{}", local.stderr);
     assert!(
-        local
-            .stdout
-            .contains("Commit your work on tsk/t1-kept."),
+        local.stdout.contains("Commit your work on tsk/t1-kept."),
         "{}",
         local.stdout
     );

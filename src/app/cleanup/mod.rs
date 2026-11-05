@@ -423,7 +423,8 @@ pub fn offer_bulk_cleanup_prompt_with_host(
             }
             Ok(preview) => {
                 let project = task_project(domain, id);
-                let (pull_requests, base_state) = landing_for(project.clone(), &preview.record, host);
+                let (pull_requests, base_state) =
+                    landing_for(project.clone(), &preview.record, host);
                 let pr_probe = if pull_requests {
                     Some(host.begin_pr_probe(&preview.project, &preview.record))
                 } else {

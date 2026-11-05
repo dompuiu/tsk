@@ -938,14 +938,15 @@ The mechanism is in the doc comments of `crates/tsk-dispatch/src/dispatch/exec/`
   registered manifest is the only asset: its actions run `<tsk> --open-board` and
   `<tsk> --open-capture`. Cleanup still recognises and removes an intact root from a tsk
   that wrote `scripts/`, so `SCRIPT_ASSET_NAMES` and their order never change.
-- `prefix+t` opens or focuses the board within the invoking workspace, across tabs.
+- `prefix+t` opens or focuses the board in the invoking tab; each tab keeps its own board.
   `tsk --open-board` (`board_pane::plan_open_board`) and a checkout's
   `scripts/open-board.{sh,ps1}` keep one contract, held call for call by
-  `tests/host_scripts.rs`. Each scopes lookup with `HERDR_WORKSPACE_ID`, activates
-  `HERDR_TAB_ID` before creation, and anchors the split to `HERDR_PANE_ID` (Herdr rejects
-  `--workspace` for split placement). It refuses missing context or a failed pane
-  listing. On reuse call `herdr tab focus` before `plugin pane focus`; API `focused: true`
-  alone is not visible-navigation evidence, confirm the displayed tab.
+  `tests/host_scripts.rs`. Each scopes lookup with `HERDR_WORKSPACE_ID` and
+  `HERDR_TAB_ID` (the finder refuses a board outside the tab), and anchors the split to
+  `HERDR_PANE_ID` (Herdr rejects `--workspace` for split placement). It never calls
+  `herdr tab focus`: a board in another tab must not move focus. It refuses missing
+  context or a failed pane listing, and a failed focus of this tab's board falls back to
+  opening there.
 - Pane label matching is exact against `board_pane::BOARD_PANE_LABEL`; the manifest pane
   title must equal it.
 - `tsk setup --skill-states` and `tsk setup herdr --check` are installer probes: the site

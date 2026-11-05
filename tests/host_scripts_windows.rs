@@ -1,7 +1,8 @@
 //! Host Adapter launcher contract (Windows).
 //! `tsk --open-board` and `tsk --open-capture` are the installed plugin's actions; a source
 //! checkout's PowerShell scripts do the same. Tests drive both against fake herdrs
-//! (no live herdr). Manual: second open-board focuses the same Tasks board.
+//! (no live herdr). Manual: second open-board focuses the same tab's Tasks board,
+//! and another tab opens its own.
 #![cfg(windows)]
 
 use std::fs;
@@ -43,9 +44,14 @@ impl Launcher {
         fs::create_dir_all(root.join("state")).expect("temp root");
         fs::write(
             root.join("existing.json"),
-            r#"{"result":{"panes":[{"pane_id":"w0:p2","workspace_id":"w0","tab_id":"w0:t2","label":"tsk"}]}}"#,
+            r#"{"result":{"panes":[{"pane_id":"w0:p2","workspace_id":"w0","tab_id":"w0:t1","label":"tsk"}]}}"#,
         )
         .expect("existing panes fixture");
+        fs::write(
+            root.join("other-tab.json"),
+            r#"{"result":{"panes":[{"pane_id":"w0:p2","workspace_id":"w0","tab_id":"w0:t2","label":"tsk"}]}}"#,
+        )
+        .expect("other-tab panes fixture");
         fs::write(root.join("empty.json"), r#"{"result":{"panes":[]}}"#)
             .expect("empty panes fixture");
         let stub = root.join("herdr.ps1");
@@ -59,6 +65,8 @@ if ($args.Count -ge 2 -and $args[0] -eq 'pane' -and $args[1] -eq 'list') {
   }
   if (Test-Path -LiteralPath (Join-Path $env:STUB_ROOT 'existing')) {
     Get-Content -LiteralPath (Join-Path $env:STUB_ROOT 'existing.json') -Raw
+  } elseif (Test-Path -LiteralPath (Join-Path $env:STUB_ROOT 'other-tab')) {
+    Get-Content -LiteralPath (Join-Path $env:STUB_ROOT 'other-tab.json') -Raw
   } else {
     Get-Content -LiteralPath (Join-Path $env:STUB_ROOT 'empty.json') -Raw
   }
@@ -71,11 +79,11 @@ if ($args.Count -ge 2 -and $args[0] -eq 'pane' -and $args[1] -eq 'list') {
         fs::write(
             &tsk_stub,
             r#"if ($args[0] -eq '--find-board-pane') {
-  if (Test-Path -LiteralPath (Join-Path $env:STUB_ROOT 'existing')) { Write-Output 'w0:p2' }
+  if ((Test-Path -LiteralPath (Join-Path $env:STUB_ROOT 'existing')) -and -not (Test-Path -LiteralPath (Join-Path $env:STUB_ROOT 'other-tab'))) { Write-Output 'w0:p2' }
   return
 }
 if ($args[0] -eq '--find-board-tab') {
-  if (Test-Path -LiteralPath (Join-Path $env:STUB_ROOT 'existing')) { Write-Output 'w0:t2' }
+  if ((Test-Path -LiteralPath (Join-Path $env:STUB_ROOT 'existing')) -and -not (Test-Path -LiteralPath (Join-Path $env:STUB_ROOT 'other-tab'))) { Write-Output 'w0:t1' }
   return
 }
 "#,
@@ -89,7 +97,6 @@ if ($args[0] -eq '--find-board-tab') {
                 "setlocal",
                 ">>\"%STUB_ROOT%\\calls.log\" echo %*",
                 "if \"%~1 %~2\"==\"pane list\" goto list",
-                "if \"%~1 %~2\"==\"tab focus\" goto tabfocus",
                 "if \"%~1 %~2 %~3\"==\"plugin pane focus\" goto panefocus",
                 "if \"%~1 %~2 %~3\"==\"plugin pane open\" goto open",
                 "exit /b 0",
@@ -97,13 +104,14 @@ if ($args[0] -eq '--find-board-tab') {
                 "if \"%STUB_MODE%\"==\"list-failure\" exit /b 7",
                 "if \"%STUB_MODE%\"==\"existing\" goto existing",
                 "if \"%STUB_MODE%\"==\"focus-failure\" goto existing",
+                "if \"%STUB_MODE%\"==\"other-tab\" goto othertab",
                 "type \"%STUB_ROOT%\\empty.json\"",
                 "exit /b 0",
                 ":existing",
                 "type \"%STUB_ROOT%\\existing.json\"",
                 "exit /b 0",
-                ":tabfocus",
-                "if \"%STUB_MODE%\"==\"tab-focus-failure\" exit /b 1",
+                ":othertab",
+                "type \"%STUB_ROOT%\\other-tab.json\"",
                 "exit /b 0",
                 ":panefocus",
                 "if \"%STUB_MODE%\"==\"focus-failure\" exit /b 1",
@@ -163,7 +171,7 @@ if ($args[0] -eq '--find-board-tab') {
     }
 
     fn run(&self, mode: &str) -> std::process::Output {
-        if mode == "existing" || mode == "list-failure" {
+        if mode == "existing" || mode == "list-failure" || mode == "other-tab" {
             fs::write(self.root.join(mode), b"").expect("stub mode marker");
         }
         self.command(&open_board_path(), mode)
@@ -280,6 +288,14 @@ fn open_board_has_idempotent_focus_list_logic() {
         active.contains("target/release/tsk") || active.contains("TSK_BIN"),
         "open-board must locate plugin binary relative to script (or TSK_BIN)"
     );
+    assert!(
+        active.contains("HERDR_TAB_ID"),
+        "open-board must require the invoking tab so board lookup stays inside it"
+    );
+    assert!(
+        !active.contains("tab focus"),
+        "open-board must never navigate tabs: each tab keeps its own board"
+    );
 }
 
 #[test]
@@ -294,8 +310,30 @@ fn open_board_focuses_an_existing_board_using_native_exit_status() {
     );
     assert_eq!(
         launcher.calls().replace("\r\n", "\n"),
-        "pane list --workspace w0\ntab focus w0:t2\nplugin pane focus w0:p2\n"
+        "pane list --workspace w0\nplugin pane focus w0:p2\n"
     );
+}
+
+#[test]
+fn open_board_opens_a_new_pane_when_only_another_tab_has_a_board() {
+    let launcher = Launcher::new();
+    let output = launcher.run("other-tab");
+    assert!(
+        output.status.success(),
+        "stdout={} stderr={}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let calls = launcher.calls().replace("\r\n", "\n");
+    assert!(calls.starts_with("pane list --workspace w0\n"), "{calls}");
+    assert!(!calls.contains("plugin pane focus"), "{calls}");
+    assert!(!calls.contains("tab focus"), "{calls}");
+    let open = calls
+        .lines()
+        .find(|line| line.starts_with("plugin pane open "))
+        .expect("open call");
+    assert!(open.contains("--target-pane w0:p1"), "{open}");
+    assert!(open.contains("--placement split"), "{open}");
 }
 
 #[test]
@@ -364,9 +402,10 @@ fn open_board_opens_in_the_invoking_tab_when_absent() {
     );
     let calls = launcher.calls().replace("\r\n", "\n");
     assert!(
-        calls.starts_with("pane list --workspace w0\ntab focus w0:t1\n"),
+        calls.starts_with("pane list --workspace w0\nplugin pane open "),
         "{calls}"
     );
+    assert!(!calls.contains("tab focus"), "{calls}");
     let open = calls
         .lines()
         .find(|line| line.starts_with("plugin pane open "))
@@ -497,17 +536,18 @@ fn native_open_board_focuses_an_existing_board_tab_then_pane() {
     assert!(output.status.success(), "{output:?}");
     assert_eq!(
         launcher.native_calls(),
-        "pane list --workspace w0\ntab focus w0:t2\nplugin pane focus w0:p2\n"
+        "pane list --workspace w0\nplugin pane focus w0:p2\n"
     );
 }
 
 #[test]
 fn native_open_board_opens_a_split_in_the_invoking_tab_when_absent_or_stale() {
     for (mode, before) in [
-        ("absent", "pane list --workspace w0\ntab focus w0:t1\n"),
+        ("absent", "pane list --workspace w0\n"),
+        ("other-tab", "pane list --workspace w0\n"),
         (
             "focus-failure",
-            "pane list --workspace w0\ntab focus w0:t2\nplugin pane focus w0:p2\ntab focus w0:t1\n",
+            "pane list --workspace w0\nplugin pane focus w0:p2\n",
         ),
     ] {
         let launcher = Launcher::new();
@@ -535,17 +575,6 @@ fn native_open_board_refusals_never_open_a_board() {
     assert!(String::from_utf8_lossy(&output.stderr)
         .ends_with("tsk: could not list panes in workspace w0\n"));
     assert_eq!(launcher.native_calls(), "pane list --workspace w0\n");
-
-    let launcher = Launcher::new();
-    let output = launcher
-        .native("--open-board", "tab-focus-failure")
-        .output()
-        .unwrap();
-    assert_eq!(output.status.code(), Some(1));
-    assert_eq!(
-        launcher.native_calls(),
-        "pane list --workspace w0\ntab focus w0:t1\n"
-    );
 
     for missing in ["HERDR_WORKSPACE_ID", "HERDR_PANE_ID", "HERDR_TAB_ID"] {
         let launcher = Launcher::new();

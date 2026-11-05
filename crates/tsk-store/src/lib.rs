@@ -9,10 +9,10 @@ pub mod backup;
 pub mod delivery;
 pub mod devices;
 pub mod fsperm;
-pub mod migrate;
 #[cfg(test)]
 #[path = "../../../tests/support/git_fixture.rs"]
 pub(crate) mod git_fixture;
+pub mod migrate;
 pub mod net;
 pub mod process;
 pub mod repository;

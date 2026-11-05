@@ -440,7 +440,7 @@ fn merge_it(state: &DomainState, id: Uuid, project: &Path, host: &mut SystemDisp
             .get(id)
             .and_then(|task| task.dispatch.clone())
             .expect("record"),
-            pull_requests: true,
+        pull_requests: true,
     };
     let outcome = pr::merge_row(host, &row, MergeMethod::Squash).expect("merged");
     assert_eq!(

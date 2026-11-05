@@ -51,7 +51,7 @@ Homebrew never asks. Its formula prints `tsk setup herdr` and `tsk setup agents`
 
 ## Add to Herdr
 
-tsk ships as the `herdr-tsk` plugin for Herdr 0.9 or newer. Run `tsk setup herdr` and `herdr server reload-config`, then press `prefix+t` for a workspace's board and `prefix+a` for quick capture. Every workspace shares one local store, and starting an assigned project task dispatches its agent into a Git worktree and Herdr workspace.
+tsk ships as the `herdr-tsk` plugin for Herdr 0.9 or newer. Run `tsk setup herdr` and `herdr server reload-config`, then press `prefix+t` for the current tab's board and `prefix+a` for quick capture. All boards in every tab and workspace share one local store, and starting an assigned project task dispatches its agent into a Git worktree and Herdr workspace.
 
 [Install Herdr](https://herdr.dev/tui/docs/install/) 0.9 or newer, then:
 
@@ -62,11 +62,11 @@ herdr server reload-config
 
 | Shortcut | Action |
 | --- | --- |
-| `prefix+t` | Open the board in this workspace, or focus it across tabs |
+| `prefix+t` | Open a board in this tab, or focus this tab's board |
 | `prefix+a` | Quick capture |
 
 - Use your configured Herdr prefix. See the [Herdr keyboard guide](https://herdr.dev/tui/docs/keyboard/).
-- Focusing an open board keeps its view. Other workspaces keep their own boards.
+- Focusing an open board keeps its view. Each Herdr tab keeps its own board; all boards share the same tasks.
 - Herdr's Windows plugin support is a preview.
 
 More: [Herdr setup details](#herdr-setup-details).

@@ -652,8 +652,8 @@ const softwareApplication = {
               </div>
               <p class="install-note">
                 Connect the same binary to Herdr; the installer offers this when Herdr is installed.
-                <code>prefix+t</code> opens or focuses this workspace's board across tabs, and
-                <code>prefix+a</code> adds a task. Other workspaces keep their own boards. Setup asks
+                <code>prefix+t</code> opens or focuses this tab's board, and
+                <code>prefix+a</code> adds a task. Each tab keeps its own board. Setup asks
                 before replacing a shortcut you already use.
               </p>
             </div>
@@ -675,9 +675,9 @@ const softwareApplication = {
             <p class="install-note">
               tsk ships as <a href="/docs/install/#add-to-herdr">the <code>herdr-tsk</code> plugin for Herdr 0.9 or newer</a>.
               Run <code>tsk setup herdr</code> and <code>herdr server reload-config</code>, then press
-              <code>prefix+t</code> for a workspace's board and <code>prefix+a</code> for quick capture.
-              Every workspace shares one local store, and starting an assigned project task dispatches
-              its agent into a Git worktree and Herdr workspace.
+              <code>prefix+t</code> for the current tab's board and <code>prefix+a</code> for quick capture.
+              All boards in every tab and workspace share one local store, and starting an assigned
+              project task dispatches its agent into a Git worktree and Herdr workspace.
             </p>
             <h3 class="side-title install-sub" id="rex-board">Use tsk as a task board in Rex</h3>
             <p class="install-note">

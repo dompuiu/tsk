@@ -124,9 +124,7 @@ pub fn merge_with_host(
     // branch a squash or rebase left without ancestry.
     if let Some(landed) = outcome.landed() {
         store
-            .reload_merge_save_then(&mut state, |state| {
-                state.record_dispatch_landed(id, landed)
-            })
+            .reload_merge_save_then(&mut state, |state| state.record_dispatch_landed(id, landed))
             .map_err(|error| MergeRefused::Cleanup(CleanupError::Store(error.to_string())))?
             .map_err(|error| MergeRefused::Cleanup(CleanupError::Store(error.to_string())))?;
     }
