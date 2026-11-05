@@ -951,8 +951,9 @@ The mechanism is in the doc comments of `crates/tsk-dispatch/src/dispatch/exec/`
   terminal only: never from `cli::run_with`, `setup`, `update`, `guide`, `--version`, or beside
   `--json`. Installers and agents parse those.
 - `tsk setup herdr` never adds the default chord for a plugin command the user bound on
-  another key; a binding on the default key still goes through conflict repair. `tsk update`
-  refreshes a bound plugin noninteractively and relies on both.
+  another key, or a shell command that invokes the action; a binding on the default key
+  still goes through conflict repair. `tsk update` refreshes a bound plugin
+  noninteractively and relies on both.
 
 ## Cutting a release
 

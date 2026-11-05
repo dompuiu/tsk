@@ -148,6 +148,10 @@ first added in the same Unreleased section is not an entry: edit that entry inst
 - Backups with `every = "save"` pack the backup clone every 500 backups, so its disk use stays bounded without a manual `tsk backup`.
 - `tsk dispatch --show-prompt` on a cleaned dispatch previews the worktree from the current `worktrees` setting instead of the removed path ([preview](https://gettsk.sh/docs/cli/#preview-the-prompt)).
 
+### Fixed
+
+- `tsk setup herdr` keeps your shortcut when a shell command already invokes the plugin action, and no longer adds the default chord beside it.
+
 ## v0.14.1
 
 ### Added
