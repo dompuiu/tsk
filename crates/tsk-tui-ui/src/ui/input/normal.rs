@@ -300,6 +300,8 @@ fn map_task_page(key: KeyEvent) -> Option<BoardIntent> {
         KeyCode::Down | KeyCode::Char('j') if !extra => Some(BoardIntent::PageScrollDown),
         KeyCode::PageUp if !extra => Some(BoardIntent::PageJumpUp),
         KeyCode::PageDown if !extra => Some(BoardIntent::PageJumpDown),
+        KeyCode::Home if !extra => Some(BoardIntent::PageScrollToTop),
+        KeyCode::End if !extra => Some(BoardIntent::PageScrollToBottom),
         _ => None,
     }
 }

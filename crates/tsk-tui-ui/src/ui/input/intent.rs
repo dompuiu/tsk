@@ -459,6 +459,10 @@ pub enum BoardIntent {
     PageJumpUp,
     /// `PageDown` on the task page: scroll the shared body one painted viewport down.
     PageJumpDown,
+    /// `Home` on the task page: jump the shared body back to its first row.
+    PageScrollToTop,
+    /// `End` on the task page: jump the shared body to its last painted viewport.
+    PageScrollToBottom,
     /// Mouse-wheel scrolling is content-only: it never enters step-cursor navigation
     /// when the shared page body has reached an edge.
     PageWheelScrollUp,

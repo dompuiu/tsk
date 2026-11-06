@@ -26,6 +26,7 @@ first added in the same Unreleased section is not an entry: edit that entry inst
 - `tsk migrate` moves a store still in `~/.tsk` to the XDG data and settings directories.
 - `ctrl+x` twice in the project picker deletes every task in the project and drops it from the lists; `tsk project delete <name> --yes` does the same headless.
 - `PageUp` / `PageDown` scroll a long task page by a full screen.
+- `Home` / `End` jump a long task page to its top or bottom.
 - One board for all your machines: pair each one with the machine that has the board, and `tsk` there works on it ([environments](https://gettsk.sh/docs/environments/)).
 - In a worktree, wherever it is, `tsk` works on the project of the main checkout.
 - `tsk project link` says which project a directory is, and `tsk project add` makes a project of it.

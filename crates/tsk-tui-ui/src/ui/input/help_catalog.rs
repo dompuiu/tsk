@@ -391,6 +391,12 @@ fn help_bindings() -> Vec<HelpBinding> {
         ),
         help_binding(
             HelpGroup::Navigation,
+            "home / end",
+            "jump to the top / bottom (task page)",
+            "move view notes steps",
+        ),
+        help_binding(
+            HelpGroup::Navigation,
             "←/h · →/l",
             "slide board / task panes (wide)",
             "move view slider",
