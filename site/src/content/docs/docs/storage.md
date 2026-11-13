@@ -151,6 +151,8 @@ The whitelist trusts every `.envrc` under that prefix, so scope it to one reposi
 
 The prompt goes to the command as its last argument. `command`, every `prompt`, and every `prompt_append` can use these placeholders; tsk replaces nothing else.
 
+Every prompt and command argument reaches the agent with LF line endings, even when `config.toml` or the task text was saved with CRLF.
+
 | Placeholder | Value |
 | --- | --- |
 | `{number}` | Task number, without the `T` |
