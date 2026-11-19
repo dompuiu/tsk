@@ -148,15 +148,7 @@ pub(super) fn backup_to_git(
         // Only a push another machine raced is worth another try; anything else (access,
         // a hook on the server) fails the same way again.
         let stderr = String::from_utf8_lossy(&push.stderr);
-        let raced = [
-            "non-fast-forward",
-            "fetch first",
-            "cannot lock ref",
-            "reference already exists",
-        ]
-        .iter()
-        .any(|sign| stderr.contains(sign));
-        if !raced {
+        if !push_was_raced(&stderr) {
             return Err(last_error);
         }
         if current {
@@ -169,6 +161,19 @@ pub(super) fn backup_to_git(
     Err(format!(
         "push rejected {PUSH_ATTEMPTS} times (another machine kept pushing): {last_error}"
     ))
+}
+
+/// Git wording for a push another machine raced and updated the remote under us.
+fn push_was_raced(stderr: &str) -> bool {
+    [
+        "non-fast-forward",
+        "fetch first",
+        "cannot lock ref",
+        "reference already exists",
+        "incorrect old value provided",
+    ]
+    .iter()
+    .any(|sign| stderr.contains(sign))
 }
 
 /// Let git repack the target's clone if it wants to (`gc --auto` with git's own threshold).
@@ -696,4 +701,23 @@ pub(super) fn git_failure(verb: &str, output: &std::process::Output) -> String {
         lines[lines.len().saturating_sub(4)..].join(" / ")
     };
     format!("git {verb} failed: {detail}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::push_was_raced;
+
+    #[test]
+    fn a_push_racing_another_machine_is_retried_for_each_git_wording() {
+        for stderr in [
+            "error: failed to push some refs (non-fast-forward)",
+            "error: failed to push some refs (fetch first)",
+            "error: cannot lock ref 'refs/heads/main'",
+            "error: reference already exists",
+            "error: failed to push some refs: incorrect old value provided",
+        ] {
+            assert!(push_was_raced(stderr), "{stderr}");
+        }
+        assert!(!push_was_raced("fatal: Authentication failed"));
+    }
 }
