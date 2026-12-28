@@ -70,7 +70,7 @@ impl Slot {
     fn take(taken: &Arc<AtomicUsize>, most: usize) -> Option<Self> {
         let more = |now| (now < most).then_some(now + 1);
         taken
-            .fetch_update(Ordering::AcqRel, Ordering::Acquire, more)
+            .try_update(Ordering::AcqRel, Ordering::Acquire, more)
             .ok()
             .map(|_| Self(Arc::clone(taken)))
     }
