@@ -7,9 +7,9 @@ version: 1.10.0
 # tsk: the user's task board
 
 Tasks have a status (`open` · `ready` · `started` · `blocked` · `review` · `done`) and live on the
-**desk** or in a **project** (a Git repo). Never open the TUI: use the CLI. Address a task as
-`T12`. The commands below are exact: run `tsk help <command>` only for a flag you do not see
-here. If `tsk --version` fails, give the user https://gettsk.sh/docs/install.md and stop.
+**desk** or a **project**. Never open the TUI: use the CLI. Address a task as `T12`.
+Commands below are exact: run `tsk help <command>` for unseen flags. If `tsk --version` fails,
+point to https://gettsk.sh/docs/install.md and stop.
 
 ## Workflow
 
@@ -20,31 +20,31 @@ here. If `tsk --version` fails, give the user https://gettsk.sh/docs/install.md 
 3. **Work.** Tick steps when done: `tsk steps T12 check <short_id>... --json`.
 4. **Hand back:** `tsk status T12 review --done "…" --check "…" [--next "…"] --json`, one short
    `--done` sentence, one `--check` per thing to verify, `--artifact <url|/abs/path>` per link
-   or file. Never `done`: that is the user's. **Or block:**
+   or file. Never `done`. **Or block:**
    `tsk status T12 blocked --why "<question>" [--needs "…"] [--option "…"]... --json`.
-   `--on T202` or `--on <agent>` waits elsewhere; `tsk edit T12 --on <who>` changes only that.
+   `--on T202` or `--on <agent>` waits elsewhere; `tsk edit T12 --on <who>` changes that.
 5. **Stop** and wait. `[tsk T12 unblocked] …` answers the block, `[tsk T12 reply] …` replies,
    `[tsk T12 sent back] …` means `started`: fix it, then review again.
 
 `tsk reply T12 "…"` answers the open block or review (`--send` also sends it to the running
-agent). `tsk checks T12 set 1=passed 2=failed` only on a review that is on you.
-`tsk artifacts T12 add <url|/abs/path>` attaches a link or file.
+agent). `tsk checks T12 set 1=passed 2=failed` only on your review.
+`tsk artifacts T12 add <url|/abs/path>` adds a link/file.
 
 ## Rules
 
 1. **Human status is the user's.** Set `review` when done, `done` only when the user says so:
-   it also starts the ready tasks that wait on it.
+   it starts ready tasks waiting on it.
 2. **Read JSON, not presentation.** Always add `--json` to `tsk list`. Prefer `--compact`, or
-   `--fields number,title,status,block.why`. Add `--json` to writes and read the receipt.
+   `--fields number,title,status,block.why`. Add `--json` to writes; read receipt.
 3. **Never blind-retry** `reply`, `dispatch`, `edit --append-notes`, `steps add|toggle|remove`.
 4. **Projects.** `-p <project>`: a title or folder name; unknown or ambiguous names refuse. Only
    an existing absolute directory creates a project.
-5. Never pass `--state-dir` unless asked. Ignore `N1`… notice rows.
+5. Never pass `--state-dir` unless asked. Ignore `N1`… notices.
 6. A value starting with `-` needs `=`: `--title="-x"`. Before `reply` or `steps` text, put `--`.
 7. `--assignee`: a `config.toml` profile, `me`, or a person. `--base`: an existing branch.
    `--env`: a machine to run on. `--due`: `YYYY-MM-DD`. `tsk edit T205 --after T12` holds T205
-   until T12 is done. It replaces the list: repeat `--after`.
-8. Add steps only when the user asks. One call: `tsk add -t "…" --step "…" --after T12 --status ready`.
+   until T12 done. It replaces the list: repeat `--after`.
+8. Add steps only when asked. One call: `tsk add -t "…" --step "…" --after T12 --status ready`.
 9. **Many tasks:** `cat plan.json | tsk add`, a JSON array:
    `[{"title":"…","notes":"…","ref":"a","status":"ready"},{"title":"…","after":["@a"]}]`, plus
    `assignee`, `base`, `project`, `thread`, `steps`, `due`. On exit 1, resend it whole.
@@ -52,7 +52,7 @@ agent). `tsk checks T12 set 1=passed 2=failed` only on a review that is on you.
 
 ## Reading the board
 
-Show what needs the user first, then in motion, then on deck. Add to `tsk list --json --compact`:
+Show what needs the user, then in motion and on deck. Add to `tsk list --json --compact`:
 
 | The user asks | Add |
 | --- | --- |
@@ -63,7 +63,7 @@ Show what needs the user first, then in motion, then on deck. Add to `tsk list -
 | a thread, a person, words | `--thread X`, `--assignee <name>`, `-q <words>` |
 | done, archived, deleted | `--done`, `--archived`, `--deleted` |
 
-Many rows: `--format tsv` (no `--json`), `--limit`, `--offset`. Wait with these filters on
+Many rows: `--format tsv` (no `--json`), `--limit`, `--offset`; wait with them on
 `tsk watch --once --json`, never a `list` loop.
 
 ## Exit codes
@@ -77,19 +77,16 @@ Many rows: `--format tsv` (no `--json`), `--limit`, `--offset`. Wait with these 
 
 A refusal starts with a stable code (`tsk status: unknown-task: …`): branch on it.
 
-On a paired device `tsk` uses its Home's board. `home-only`, `role-refused`: go on without
+On a paired device, `tsk` uses Home's board. `home-only`, `role-refused`: go on without
 it. `1 change to be sent`: saved, never repeat it. `L-a3f2`: a task with no number yet.
 `no-answer`: read before retry. `home-unreachable`, `revoked`, a conflict: tell the user.
 
 ## Dispatch and cleanup
 
-Only when asked, and run `tsk guide dispatch` first. Never clean your own worktree. Land only
-when asked: `tsk status T12 done --merge` lands the task's work the way its project does, its
-pull request through `gh` or, with `[workflow] pull_requests = false`, its branch merged into
-the base in the project clone, never pushed. A refusal changed nothing: report the reason and
-never land another way. `already-dispatched` can be a launch still under way: wait and read the
-task again; `--again` only if asked. `no_launch`, `not-approved`: tell the user. Never run
-`tsk approve`.
+Only when asked; run `tsk guide dispatch`. Never clean your worktree. Land only
+when asked: `tsk status T12 done --merge` opens a PR, or with `pull_requests = false` merges
+the branch in the clone; none pushed. A refusal changed nothing: report it, never land another
+way. `already-dispatched` may be still under way: wait and reread; `--again` only if asked. `no_launch`, `not-approved`: tell the user. Never `tsk approve`.
 
 ## Refine a task
 

@@ -4465,6 +4465,8 @@ fn a_tab_whose_agent_runs_elsewhere_is_never_recorded() {
 /// the base tip before the land.
 #[cfg(unix)]
 fn local_repo(repo: &CleanupRepo, method: &str) -> (PathBuf, String) {
+    repo.git(&["config", "user.name", "test"]);
+    repo.git(&["config", "user.email", "test@example.com"]);
     repo.commit_files(&[("feature.txt", "work\n")]);
     let (state, _) = repo.state("base", None);
     let state_dir = repo.root.join("state");

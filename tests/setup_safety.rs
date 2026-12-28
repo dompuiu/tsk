@@ -114,7 +114,7 @@ fn bare_path_install_registers_native_actions_and_version_without_printing_the_r
         (
             "open-board",
             "--open-board",
-            "pane list --workspace w0\ntab focus w0:t1\nplugin pane open --plugin herdr-tsk --entrypoint board --placement split --target-pane w0:p1 --focus\n",
+            "pane list --workspace w0\nplugin pane open --plugin herdr-tsk --entrypoint board --placement split --target-pane w0:p1 --focus\n",
         ),
         (
             "quick-capture",

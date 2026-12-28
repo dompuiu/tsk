@@ -683,7 +683,7 @@ pub(super) fn apply_stage_and_help(
                 form.manual_page_scroll = true;
                 form.notes_scroll = target;
             }
-            return Ok(ArmResult::Handled(IntentOutcome::None));
+            Ok(ArmResult::Handled(IntentOutcome::None))
         }
         BoardIntent::PeekDetail => {
             let Some(id) = model.selected_id() else {

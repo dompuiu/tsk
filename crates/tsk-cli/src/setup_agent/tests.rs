@@ -73,7 +73,7 @@ fn embedded_skill_declares_semver() {
         hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
     }
     assert_eq!(
-        hash, 0x8fba_4981_6eef_60b4,
+        hash, 0x25ca_cfe9_8124_5778,
         "skills/tsk-cli/SKILL.md changed: refresh this hash pin, and bump `version:` only if this is the first skill edit since the last release"
     );
 }
@@ -98,7 +98,7 @@ fn embedded_coordinator_skill_shares_the_version_and_pins_its_hash() {
     assert!(COORDINATOR_MD.contains("\nname: tsk-coordinator\n"));
     assert_eq!(
         fnv1a(COORDINATOR_MD),
-        0x0b5b_97a2_cfd4_9c24,
+        0x0eaa_8731_3808_d786,
         "skills/tsk-coordinator/SKILL.md changed: refresh this hash pin, and bump both skills' `version:` only if this is the first skill edit since the last release"
     );
 }
